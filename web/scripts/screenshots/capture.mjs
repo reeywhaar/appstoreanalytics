@@ -278,6 +278,7 @@ const backdate = `
 UPDATE sync_state SET ran_at = ${at - 240}, ok_at = CASE WHEN ok_at IS NULL THEN NULL ELSE ${at - 240} END;
 UPDATE report_requests SET since = ${at - 300};
 UPDATE analytics_instances SET read_at = ${at - 240};
+UPDATE report_requests SET received_at = ${at - 240} WHERE received_at IS NOT NULL;
 UPDATE apps SET updated_at = ${at - 240};
 UPDATE hooks SET received_at = CAST(strftime('%s', json_extract(CAST(body AS TEXT), '$.data.attributes.timestamp')) AS INTEGER) + 1;
 UPDATE hook_endpoints SET created_at = ${at - 5 * 86400};

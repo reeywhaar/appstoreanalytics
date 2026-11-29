@@ -226,33 +226,46 @@ export type Session = {
 export type Part = {
   ran_at: number | null;
   ok_at: number | null;
-  error: string;
+  /** Why it last failed, null when it went through or has not run. */
+  error: string | null;
 };
 
-/** Where an app's analytics reports stand with Apple. */
+/**
+ * Where an app's analytics reports stand with Apple: its ongoing request and its snapshot apart,
+ * each null for what there is none of.
+ */
 export type AppRequests = {
   app_id: string;
   name: string;
-  /** "running", "stopped" when Apple stopped it, or "" when none was asked for. */
-  ongoing: "" | "running" | "stopped";
-  snapshot: boolean;
-  /** When first asked for, or first seen when asked for elsewhere: Unix seconds. */
-  since: number;
-  /** How many report instances Apple lists, and the latest one's processing date. */
-  delivered: number;
-  latest: string;
+  /** How many of its reports have been read. */
   read: number;
+  /** "running", "stopped" when Apple stopped it, or null when none was asked for. */
+  ongoing: "running" | "stopped" | null;
+  /** When it was first seen, Unix seconds, and the processing date of its newest report. */
+  ongoing_since: number | null;
+  ongoing_latest: string | null;
+  /** When its newest report was received here, Unix seconds: Apple dates a report by its day
+   *  alone. */
+  ongoing_received_at: number | null;
+  /** When its snapshot was first seen, null for none, and the processing date of its report. */
+  snapshot_since: number | null;
+  snapshot_latest: string | null;
+  /** When its report was received here. */
+  snapshot_received_at: number | null;
+  /** Why the last sync could not read its reports, null when it could. */
+  problem: string | null;
 };
 
 export type Status = {
   running: boolean;
   requests: AppRequests[];
-  /** The part of the sync under way, and "" when none is. */
-  reading: "" | "apps" | "analytics" | "rates" | "sales";
+  /** The part of the sync under way, null when none is. */
+  reading: "apps" | "analytics" | "rates" | "sales" | null;
   apps: { count: number; part: Part };
   analytics: {
-    first: string;
-    last: string;
+    /** The first and last days measured, null before any. */
+    first: string | null;
+    last: string | null;
     instances: number;
     /** How many apps Apple has been asked to make reports of, and since when. */
     requested_apps: number;
@@ -260,6 +273,12 @@ export type Status = {
     part: Part;
   };
   /** Sales reports, which fill in what analytics reports have not said yet; on when a vendor number is set. */
-  sales: { on: boolean; first: string; last: string; days: number; part: Part };
+  sales: {
+    on: boolean;
+    first: string | null;
+    last: string | null;
+    days: number;
+    part: Part;
+  };
   rates: { at: number | null; part: Part };
 };

@@ -176,36 +176,45 @@ session from before addresses were kept.
 
 ## The sync
 
-`GET /api/status` says how each part of the sync last went, with times in Unix seconds:
+`GET /api/status` says how each part of the sync last went, with times in Unix seconds, and
+`null` for what there is none of:
 
 ```json
 {
   "running": true,
   "reading": "analytics",
-  "apps": {"count": 2, "part": {"ran_at": 1763251200, "ok_at": 1763251200, "error": ""}},
+  "apps": {"count": 2, "part": {"ran_at": 1763251200, "ok_at": 1763251200, "error": null}},
   "analytics": {"first": "2024-01-01", "last": "2026-11-14", "instances": 412,
                 "requested_apps": 8, "requested_since": 1763244000,
                 "part": {"ran_at": 1763251200, "ok_at": null, "error": "…"}},
   "sales": {"on": true, "first": "2025-11-16", "last": "2026-11-15", "days": 365, "part": {"…": "…"}},
   "rates": {"at": 1763251200, "part": {"…": "…"}},
-  "requests": [{"app_id": "1234567890", "name": "Dots", "ongoing": "running", "snapshot": true,
-                "since": 1763244000, "delivered": 0, "latest": "", "read": 0}]
+  "requests": [{"app_id": "1234567890", "name": "Dots", "read": 36,
+                "ongoing": "running", "ongoing_since": 1763244000, "ongoing_latest": "2026-11-28",
+                "snapshot_since": 1763244000, "snapshot_latest": "2026-11-17", "problem": null}]
 }
 ```
 
-`reading` is the part under way, and `""` between passes. `error` is why the part last did not
-go through, in words for a person, and `""` when it did.
+`reading` is the part under way, and `null` between passes. `error` is why the part last did not
+go through, in words for a person, and `null` when it did. `first` and `last` are the days
+measured or read, `null` before any.
 
 `sales` is the sales reports read, which fill in what analytics reports have not said yet; `on` is
 whether a vendor number is set, and without one there are none. `rates` is when exchange rates
 for their proceeds were last read.
 
-`requests` is where each app's analytics reports stand with Apple. `ongoing` is `"running"`,
-`"stopped"` when Apple stopped the daily reports, or `""` when none were asked for; `snapshot` is
-whether history was asked for. `since` is when they were first asked for, or first seen when
-something else asked. `delivered` is how many report instances Apple lists, `latest` the newest
-one's processing date, and `read` how many have been read. Apple has no "pending": nothing
-delivered means Apple is still preparing them, usually for a day or two.
+`requests` is where each app's analytics reports stand with Apple, the daily reports and the
+history apart. `read` is how many of its reports have been read. `ongoing` is `"running"`,
+`"stopped"` when Apple stopped the daily reports, or `null` when none were asked for;
+`ongoing_since` is when they were first asked for, or first seen when something else asked, and
+`ongoing_latest` the processing date of the newest, and `ongoing_received_at` when it was received here,
+since Apple dates a report by its day alone. `snapshot_since` is when history was asked
+for, `null` for none, and `snapshot_latest` the processing date of its report, kept after Apple
+deletes it a month on, and `snapshot_received_at` when it was received here. For a report received before its time
+was kept, it is when the reports of its day were received. Apple has no "pending": nothing delivered means Apple is still preparing
+it, usually for a day or two. `problem` is why the last sync could not read the app's reports,
+`null` when it could; an app with none of either is not listed, nor one App Store Connect no
+longer lists, whose history stays on the dashboard.
 
 `POST /api/sync` starts a pass now and answers `202` with `{"started": true}`, or
 `{"started": false}` when one is running already.

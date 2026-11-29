@@ -100,8 +100,7 @@ export function Status() {
 }
 
 /** What each part of a sync is called. */
-const partNames: Record<Synced["reading"], string> = {
-  "": "",
+const partNames: Record<NonNullable<Synced["reading"]>, string> = {
   apps: "apps",
   analytics: "analytics reports",
   sales: "sales reports",
@@ -137,7 +136,7 @@ function LastSync({ status: s }: { status: Synced }) {
   }
   const failed = parts
     .filter(([, p]) => p.error)
-    .map(([name]) => partNames[name as Synced["reading"]]);
+    .map(([name]) => partNames[name as NonNullable<Synced["reading"]>]);
   return (
     <span className="text-sm text-muted">
       Last sync {moment(last)}, {ago(last)} ·{" "}
@@ -153,95 +152,43 @@ function LastSync({ status: s }: { status: Synced }) {
 }
 
 /**
- * Each app's analytics reports with Apple: what was asked for, since when, and what Apple has
- * delivered. Apple has no "pending": a request with nothing delivered is one Apple is preparing.
+ * Each app's analytics reports: how many have been read, then its snapshot and its daily reports
+ * in a line, and why the last sync could not read it, when it could not. A card an app rather than
+ * a table, since each says a sentence rather than fills columns, and most of a table of them said
+ * "Asked" on every row.
  */
 function Requests({ requests }: { requests: AppRequests[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-medium">Analytics reports by app</h2>
-      <div className="overflow-x-auto rounded-lg border border-line bg-bg">
-        <table className="w-full text-sm">
-          <thead>
-            {/* The requests' columns as narrow as what they say, each header with a badge of what
-                its column holds, so the room is left to the app and to what has been delivered. */}
-            <tr className="border-b border-line text-left align-bottom text-xs whitespace-nowrap text-faint">
-              {/* The app stays as the rest scroll across under it, so a row is always its app's. */}
-              <th className="sticky left-0 z-10 bg-bg px-4 py-2 font-normal">
-                App
-                <Badges of={["name"]} />
-              </th>
-              <th className="w-px px-4 py-2 font-normal">
-                Ongoing
-                <Badges of={["from now on"]} />
-              </th>
-              <th className="w-px px-4 py-2 font-normal">
-                Snapshot
-                <Badges of={["back to 2024"]} />
-              </th>
-              <th className="w-px px-4 py-2 font-normal">
-                Asked
-                <Badges of={["date"]} />
-              </th>
-              <th className="px-4 py-2 font-normal">
-                Reports delivered
-                <Badges of={["count", "latest report at"]} />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {requests.map((r) => (
-              <tr key={r.app_id} className="border-b border-line last:border-0">
-                <td className="sticky left-0 z-10 bg-bg px-4 py-2 font-medium">
-                  <Name>{r.name}</Name>
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap">
-                  {r.ongoing === "running" ? (
-                    "Asked"
-                  ) : r.ongoing === "stopped" ? (
-                    <span className="text-down">Stopped by Apple</span>
-                  ) : (
-                    <span className="text-faint">Not asked</span>
-                  )}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap">
-                  {r.snapshot ? (
-                    "Asked"
-                  ) : (
-                    <span className="text-faint">Not asked</span>
-                  )}
-                </td>
-                {/* The day over the time on a phone, so the column is as narrow as a day. */}
-                <td className="px-4 py-2 whitespace-nowrap text-muted tabular-nums">
-                  {moment(r.since)
-                    .split(" ")
-                    .map((part, i) => (
-                      <span
-                        key={part}
-                        className={
-                          i === 0
-                            ? "block sm:inline"
-                            : "block text-faint sm:ml-1.5 sm:inline sm:text-muted"
-                        }
-                      >
-                        {part}
-                      </span>
-                    ))}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap">
-                  {r.delivered > 0 ? (
-                    <span className="tabular-nums">
-                      {r.delivered} · {r.latest}
-                    </span>
-                  ) : (
-                    <span className="text-faint">Not yet</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg">
+        {requests.map((r) => (
+          <li key={r.app_id} className="flex flex-col gap-0.5 px-4 py-2.5">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-medium">{r.name}</span>
+              <span className="text-xs text-faint tabular-nums">
+                {r.read} {r.read === 1 ? "report" : "reports"}
+              </span>
+            </span>
+            {quietFor(r) !== null ? (
+              <span className="text-xs text-faint">
+                No reports from Apple in {quietFor(r)} days: most likely not
+                released yet.
+              </span>
+            ) : (
+              <span className="text-xs text-muted">
+                <Snapshot of={r} /> · <Daily of={r} />
+              </span>
+            )}
+            {r.problem ? (
+              <span className="text-xs text-down">
+                <span aria-hidden="true">! </span>
+                {r.problem}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
       <p className="text-xs text-faint">
         An ongoing request makes a report every day from when it is asked for; a
         snapshot makes one, once, of the history back to January 2024. Apple
@@ -253,37 +200,95 @@ function Requests({ requests }: { requests: AppRequests[] }) {
   );
 }
 
-/**
- * An app's name at a size it fits in: as it is up to 8 letters, smaller by a step for each letter
- * past that, down to seven tenths at 15, and cut short past that, the whole of it on hover. The
- * line stays as tall, so a long name does not make its row another height.
- */
-function Name({ children }: { children: string }) {
-  const past = Math.min(1, Math.max(0, (children.length - 8) / 7));
-  return (
-    <span
-      className="block truncate"
-      // ch is the span's own: fifteen letters at whatever size it is.
-      style={{ fontSize: `${1 - 0.3 * past}em`, maxWidth: "15ch" }}
-      title={children}
-    >
-      {children}
-    </span>
-  );
-}
+/** A week: Apple delivers a snapshot within a day or two, so one with nothing after it has none. */
+const snapshotDue = 7 * 86400;
+
+/** Three days: Apple delivers the first daily report within a day or two of being asked. */
+const dailyDue = 3 * 86400;
 
 /**
- * What a column holds, part by part as its cells say it, or what a kind of request covers, under
- * its header: a small badge, so the cells need not say it on every row. Its parts in one, joined
- * as a cell joins them, so they read as the one piece of data they are.
+ * How many days an app has had nothing at all from Apple, once that is past a week, or null. Apple
+ * makes reports only of what happened, so an app with neither its history nor a day's report a
+ * week after asking is most likely one that is not out: its requests stand, and stay empty.
  */
-function Badges({ of }: { of: string[] }) {
-  return (
-    <span className="mt-0.5 flex">
-      <span className="rounded bg-fill px-1.5 text-[10px] leading-4 text-muted">
-        {of.join(" · ")}
+function quietFor(r: AppRequests): number | null {
+  const since = Math.min(
+    r.snapshot_since ?? Infinity,
+    r.ongoing_since ?? Infinity,
+  );
+  const quiet = Date.now() / 1000 - since;
+  if (
+    r.read > 0 ||
+    r.snapshot_latest !== null ||
+    r.ongoing_latest !== null ||
+    !(quiet > snapshotDue)
+  ) {
+    return null;
+  }
+  return Math.floor(quiet / 86400);
+}
+
+/** Where an app's history stands: received, on its way, never delivered, or not asked for. */
+function Snapshot({ of: r }: { of: AppRequests }) {
+  if (r.snapshot_since === null) {
+    return <span className="text-faint">no snapshot</span>;
+  }
+  // When it was received here, which has a time; the day Apple dates it by, for one received
+  // before that was kept.
+  if (r.snapshot_latest !== null) {
+    return (
+      <>
+        snapshot received{" "}
+        {r.snapshot_received_at !== null
+          ? moment(r.snapshot_received_at)
+          : r.snapshot_latest}
+      </>
+    );
+  }
+  if (Date.now() / 1000 - r.snapshot_since > snapshotDue) {
+    return (
+      <span className="text-warn">
+        snapshot asked {moment(r.snapshot_since)}, delivered nothing
       </span>
-    </span>
+    );
+  }
+  return <>snapshot asked {moment(r.snapshot_since)}, on its way</>;
+}
+
+/** Where an app's daily reports stand: the latest, the first on its way, stopped, or not asked. */
+function Daily({ of: r }: { of: AppRequests }) {
+  if (r.ongoing === null) {
+    return <span className="text-faint">daily reports not asked</span>;
+  }
+  if (r.ongoing === "stopped") {
+    return (
+      <span className="text-warn">
+        daily reports stopped by Apple; the next sync asks again
+      </span>
+    );
+  }
+  if (r.ongoing_latest !== null) {
+    return (
+      <>
+        latest report{" "}
+        {r.ongoing_received_at !== null
+          ? moment(r.ongoing_received_at)
+          : r.ongoing_latest}
+      </>
+    );
+  }
+  if (
+    r.ongoing_since !== null &&
+    Date.now() / 1000 - r.ongoing_since > dailyDue
+  ) {
+    return <>no daily reports yet</>;
+  }
+  return (
+    <>
+      daily reports asked{" "}
+      {r.ongoing_since === null ? "" : moment(r.ongoing_since)}, the first on
+      its way
+    </>
   );
 }
 

@@ -29,6 +29,7 @@ func (p *Puller) analytics(ctx context.Context, apps []store.App) error {
 		}
 		if err != nil {
 			first = keep(first, err)
+			p.problem(ctx, app.ID, err)
 			continue
 		}
 		n, err := p.readApp(ctx, app.ID, requests, read)
@@ -37,11 +38,24 @@ func (p *Puller) analytics(ctx context.Context, apps []store.App) error {
 			return err
 		}
 		first = keep(first, err)
+		p.problem(ctx, app.ID, err)
 	}
 	if instances > 0 {
 		p.log.Info("analytics reports read", "instances", instances)
 	}
 	return first
+}
+
+// problem keeps why an app's reports could not be read this pass, or that they could, for the
+// status page to say which app went wrong. Not keeping it is no reason to stop the pass.
+func (p *Puller) problem(ctx context.Context, appID string, err error) {
+	why := ""
+	if err != nil {
+		why = reason(err)
+	}
+	if err := p.st.SetAppProblem(ctx, appID, why); err != nil {
+		p.log.Warn("an app's problem could not be kept", "app", appID, "error", err.Error())
+	}
 }
 
 func keep(first, err error) error {
@@ -94,6 +108,7 @@ func (p *Puller) requests(ctx context.Context, appID string) ([]asc.ReportReques
 
 // unread is an instance to read, and the report it is of.
 type unread struct {
+	request  string
 	report   string
 	instance asc.ReportInstance
 }
@@ -124,7 +139,7 @@ func (p *Puller) readApp(ctx context.Context, appID string, requests []asc.Repor
 				delivered++
 				latest = max(latest, inst.ProcessingDate)
 				if !read[inst.ID] {
-					todo = append(todo, unread{report.Name, inst})
+					todo = append(todo, unread{r.ID, report.Name, inst})
 				}
 			}
 		}
@@ -145,6 +160,9 @@ func (p *Puller) readApp(ctx context.Context, appID string, requests []asc.Repor
 			ID: u.instance.ID, AppID: appID, Report: u.report, ProcessingDate: u.instance.ProcessingDate,
 		}, reading.Yields, measured, items)
 		if err != nil {
+			return n, err
+		}
+		if err := p.st.MarkRequestReceived(ctx, u.request); err != nil {
 			return n, err
 		}
 		read[u.instance.ID] = true

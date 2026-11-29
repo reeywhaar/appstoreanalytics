@@ -465,3 +465,85 @@ func TestADayAReportSaidNothingOfHadNone(t *testing.T) {
 		t.Errorf("the second app's days = %v", one.Days)
 	}
 }
+
+// An app App Store Connect no longer lists, as one transferred away, or one of an account read
+// before, is not among where reports stand: the apps listed last are, saved all at once.
+func TestAnAppNoLongerListedIsNotAmongWhereReportsStand(t *testing.T) {
+	st := openStore(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 20, 18, 0, 0, 0, time.UTC)
+	st.SetClock(func() time.Time { return now })
+	if err := st.SaveApps(ctx, []App{{ID: "1", Name: "Snowline"}, {ID: "2", Name: "Snowline"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveRequests(ctx, []Request{
+		{ID: "a", AppID: "1", AccessType: "ONGOING"},
+		{ID: "b", AppID: "2", AccessType: "ONGOING"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Hour)
+	if err := st.SaveApps(ctx, []App{{ID: "2", Name: "Snowline"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.RequestsByApp(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].AppID != "2" {
+		t.Errorf("standing = %+v, want only the app listed last", got)
+	}
+}
+
+// A request's report received before its time was kept says the time its day's reports were
+// received, which every report read has kept; one kept says its own.
+func TestAReportsReceivedTimeIsItsDaysWhenNoneWasKept(t *testing.T) {
+	st := openStore(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 29, 18, 0, 0, 0, time.UTC)
+	st.SetClock(func() time.Time { return now })
+	if err := st.SaveApps(ctx, []App{{ID: "1", Name: "Dots"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveRequests(ctx, []Request{
+		{ID: "snap", AppID: "1", AccessType: "ONE_TIME_SNAPSHOT"},
+		{ID: "daily", AppID: "1", AccessType: "ONGOING"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []struct {
+		id, date string
+	}{{"snap", "2026-11-15"}, {"daily", "2026-11-28"}} {
+		if err := st.SaveDelivered(ctx, d.id, 1, d.date); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Received before times were kept: only the instances say when.
+	for _, i := range []struct {
+		id, date string
+		at       int64
+	}{{"i1", "2026-11-15", 1795200000}, {"i2", "2026-11-28", 1795900000}, {"i3", "2026-11-28", 1795900600}} {
+		if _, err := st.writer.ExecContext(ctx,
+			`INSERT INTO analytics_instances (id, app_id, report, processing_date, rows, read_at) VALUES (?, '1', 'App Downloads Standard', ?, 1, ?)`,
+			i.id, i.date, i.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.RequestsByApp(ctx)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("standing = %+v, %v", got, err)
+	}
+	if a := got[0]; a.SnapshotReceivedAt == nil || *a.SnapshotReceivedAt != 1795200000 ||
+		a.OngoingReceivedAt == nil || *a.OngoingReceivedAt != 1795900600 {
+		t.Errorf("from the instances = %v, %v", a.SnapshotReceivedAt, a.OngoingReceivedAt)
+	}
+
+	// Kept, its own.
+	if err := st.MarkRequestReceived(ctx, "daily"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = st.RequestsByApp(ctx)
+	if a := got[0]; a.OngoingReceivedAt == nil || *a.OngoingReceivedAt != now.Unix() {
+		t.Errorf("kept = %v, want %d", a.OngoingReceivedAt, now.Unix())
+	}
+}

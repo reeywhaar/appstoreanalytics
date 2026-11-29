@@ -1,26 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import type { Status } from "@app/api/types";
+import type { Part, Status } from "@app/api/types";
 import { pending } from "@app/islands/app/pending";
 
-const part = { ran_at: 1, ok_at: 1, error: "" };
+const part: Part = { ran_at: 1, ok_at: 1, error: null };
 
 function status(analytics: Partial<Status["analytics"]>, apps = part): Status {
   return {
     running: false,
     requests: [],
-    reading: "",
+    reading: null,
     apps: { count: 8, part: apps },
     analytics: {
-      first: "",
-      last: "",
+      first: null,
+      last: null,
       instances: 0,
       requested_apps: 0,
       requested_since: null,
       part,
       ...analytics,
     },
-    sales: { on: false, first: "", last: "", days: 0, part },
+    sales: { on: false, first: null, last: null, days: 0, part },
     rates: { at: null, part },
   };
 }

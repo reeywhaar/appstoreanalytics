@@ -137,12 +137,16 @@ func TestAPassKeepsWhereEachAppsReportsStand(t *testing.T) {
 		t.Fatalf("requests = %+v, want both apps", got)
 	}
 	dots, lines := got[0], got[1]
-	// Apple stopped Dots' ongoing request; a new one was asked for, which is running.
-	if dots.Name != "Dots" || dots.Ongoing != "running" || !dots.Snapshot || dots.Delivered != 1 || dots.Latest != "2026-11-14" || dots.Read != 1 {
-		t.Errorf("Dots = %+v", dots)
+	// Apple stopped Dots' ongoing request; a new one was asked for, which is running and has
+	// delivered nothing yet. Its snapshot delivered the history.
+	if dots.Name != "Dots" || text(dots.Ongoing) != "running" || dots.OngoingLatest != nil || dots.SnapshotSince == nil ||
+		text(dots.SnapshotLatest) != "2026-11-14" || dots.SnapshotReceivedAt == nil || dots.OngoingReceivedAt != nil ||
+		dots.Read != 1 || dots.Problem != nil {
+		t.Errorf("Dots = %s", show(dots))
 	}
-	if lines.Name != "Lines" || lines.Ongoing != "running" || !lines.Snapshot || lines.Delivered != 0 || lines.Since == 0 {
-		t.Errorf("Lines = %+v", lines)
+	if lines.Name != "Lines" || text(lines.Ongoing) != "running" || lines.OngoingSince == nil ||
+		lines.SnapshotSince == nil || lines.SnapshotLatest != nil {
+		t.Errorf("Lines = %s", show(lines))
 	}
 }
 
@@ -177,7 +181,7 @@ func TestAnEmptySnapshotIsLeftAlone(t *testing.T) {
 		t.Errorf("analytics said %q", why)
 	}
 	got, _ := st.RequestsByApp(ctx)
-	if lines := got[1]; !lines.Snapshot || lines.Delivered != 0 {
+	if lines := got[1]; lines.SnapshotSince == nil || lines.SnapshotLatest != nil {
 		t.Errorf("Lines = %+v, want its snapshot kept, empty", lines)
 	}
 }
@@ -210,4 +214,67 @@ func TestAnAppNoLongerListedIsNotAskedAbout(t *testing.T) {
 	if len(apps) != 3 {
 		t.Errorf("apps = %+v, want the one gone kept beside the two listed", apps)
 	}
+}
+
+// An app whose reports could not be read says why, on its own, though it has no request yet; and
+// once they can be, it says nothing.
+func TestAnAppSaysWhyItsReportsCouldNotBeRead(t *testing.T) {
+	failing := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/apps":
+			json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{
+				{"id": "1", "attributes": map[string]any{"name": "Dots", "sku": "dots"}},
+			}})
+		case failing:
+			w.WriteHeader(http.StatusInternalServerError)
+		case r.URL.Path == "/v1/analyticsReportRequests" && r.Method == http.MethodPost:
+			var body struct {
+				Data struct {
+					Attributes struct {
+						AccessType string `json:"accessType"`
+					} `json:"attributes"`
+				} `json:"data"`
+			}
+			json.NewDecoder(r.Body).Decode(&body)
+			w.WriteHeader(http.StatusCreated)
+			json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "req-" + body.Data.Attributes.AccessType}})
+		default:
+			json.NewEncoder(w).Encode(map[string]any{"data": []any{}})
+		}
+	}))
+	defer srv.Close()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	p := New(st, asc.New(config.Apple{BaseURL: srv.URL, IssuerID: "i", KeyID: "k", Key: key}), "", slog.New(slog.DiscardHandler))
+	ctx := context.Background()
+
+	p.Pass(ctx)
+	got, _ := st.RequestsByApp(ctx)
+	if len(got) != 1 || got[0].Name != "Dots" || got[0].Problem == nil || got[0].SnapshotSince != nil {
+		t.Fatalf("failing = %v, want Dots saying why", got)
+	}
+
+	failing = false
+	p.Pass(ctx)
+	got, _ = st.RequestsByApp(ctx)
+	if len(got) != 1 || got[0].Problem != nil || got[0].SnapshotSince == nil || text(got[0].Ongoing) != "running" {
+		t.Errorf("reading = %s, want its requests and no problem", show(got[0]))
+	}
+}
+
+func text(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
+}
+
+func show(a store.AppRequests) string {
+	raw, _ := json.Marshal(a)
+	return string(raw)
 }

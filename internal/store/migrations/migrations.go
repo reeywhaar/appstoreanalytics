@@ -33,6 +33,8 @@ var all = []Migration{
 	metricsDayValue,
 	hookEndpointApp,
 	sessionIP,
+	appProblem,
+	requestReceivedAt,
 }
 
 // exec runs a statement block as one migration.

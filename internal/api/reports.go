@@ -228,11 +228,20 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 	}{sp, report, byApp})
 }
 
-// part is how one part of the sync last went, in Unix seconds.
+// part is how one part of the sync last went, in Unix seconds, and why it failed: null for what
+// has not happened, rather than a zero that reads as a value.
 type part struct {
-	RanAt *int64 `json:"ran_at"`
-	OKAt  *int64 `json:"ok_at"`
-	Error string `json:"error"`
+	RanAt *int64  `json:"ran_at"`
+	OKAt  *int64  `json:"ok_at"`
+	Error *string `json:"error"`
+}
+
+// orNull is s, or nil for "": what there is none of, as the page is told.
+func orNull(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func partOf(states map[string]store.SyncState, name string) part {
@@ -240,7 +249,7 @@ func partOf(states map[string]store.SyncState, name string) part {
 	if !ok {
 		return part{}
 	}
-	p := part{Error: st.Error}
+	p := part{Error: orNull(st.Error)}
 	ran := st.RanAt.Unix()
 	p.RanAt = &ran
 	if !st.OKAt.IsZero() {
@@ -304,15 +313,15 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"running":  s.pull != nil && s.pull.Running(),
 		"requests": requests,
-		"reading":  reading,
+		"reading":  orNull(reading),
 		"apps":     map[string]any{"count": len(apps), "part": partOf(states, store.PartApps)},
 		"analytics": map[string]any{
-			"first": first, "last": last, "instances": instances,
+			"first": orNull(first), "last": orNull(last), "instances": instances,
 			"requested_apps": requested, "requested_since": sinceUnix,
 			"part": partOf(states, store.PartAnalytics),
 		},
 		"sales": map[string]any{
-			"on": s.cfg.Apple.VendorNumber != "", "first": salesFirst, "last": salesLast, "days": salesDays,
+			"on": s.cfg.Apple.VendorNumber != "", "first": orNull(salesFirst), "last": orNull(salesLast), "days": salesDays,
 			"part": partOf(states, store.PartSales),
 		},
 		"rates": map[string]any{"at": ratesAt, "part": partOf(states, store.PartRates)},
