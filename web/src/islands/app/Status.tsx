@@ -311,10 +311,13 @@ function Row({
     <div className="flex flex-col gap-1 px-4 py-3">
       <dt className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium">{title}</span>
-        <span className="inline-flex items-center gap-1.5 text-xs text-faint">
+        {/* Text, not a flex box: a flex box takes its baseline from its first item, and the dot,
+            having no text, would set it at its own bottom edge and pull the line askew. The dot
+            sits on the middle of the letters instead. */}
+        <span className="text-xs text-faint">
           {now ? (
             <>
-              <span className="size-1.5 animate-pulse rounded-full bg-series" />
+              <span className="mr-1.5 inline-block size-1.5 animate-pulse rounded-full bg-series align-middle" />
               reading now
             </>
           ) : part.ok_at ? (
