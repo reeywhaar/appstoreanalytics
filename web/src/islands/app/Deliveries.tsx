@@ -152,12 +152,6 @@ function Details({ delivery: d }: { delivery: Delivery }) {
           <span className="text-faint">({ago(d.received_at)})</span>
         </Row>
         {d.summary ? <Row term="Summary">{d.summary}</Row> : null}
-        {/* What it says, as its letter does, before where it came through and how. */}
-        {one.data?.facts.map((f) => (
-          <Row key={f.label} term={f.label}>
-            {f.value}
-          </Row>
-        ))}
         {d.via ? <Row term="Address">{d.via}</Row> : null}
         <Row term="Origin">
           <Origin delivery={d} />
@@ -170,6 +164,28 @@ function Details({ delivery: d }: { delivery: Delivery }) {
           {one.data ? `, ${one.data.content_type || "no content type"}` : null}
         </Row>
       </dl>
+      {/* What the event itself says, as its letter does, apart from what every delivery has:
+          when and where it came, and how. */}
+      {one.data && one.data.facts.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="caps text-sm text-muted">Event</h3>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            {one.data.facts.map((f) => (
+              <Row key={f.label} term={f.label}>
+                {f.value}
+                {f.usd ? (
+                  <span
+                    className="ml-2 rounded bg-fill px-1.5 py-0.5 text-xs text-muted tabular-nums"
+                    title="In dollars, at the exchange rate last read"
+                  >
+                    ~{f.usd}
+                  </span>
+                ) : null}
+              </Row>
+            ))}
+          </dl>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="caps text-sm text-muted">Body</h3>

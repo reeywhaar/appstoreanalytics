@@ -17,6 +17,9 @@ import (
 type Fact struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
+	// USD is a price in another currency in dollars, at the rate last read, "" for none: apart
+	// from the value, so a letter says it in brackets and the page as a badge.
+	USD string `json:"usd,omitempty"`
 }
 
 // Title is an event as a person names it: "Test notification", "Subscribed: initial buy". One
@@ -89,21 +92,25 @@ func Letter(d Delivery, body []byte, a About) (subject, text string) {
 		subject += " (Sandbox)"
 	}
 
-	lines := append([]Fact{{"Event", title}}, Facts(d, a)...)
-	lines = append(lines, Fact{"Received", a.Received.UTC().Format("2006-01-02 15:04 MST")})
+	lines := append([]Fact{{Label: "Event", Value: title}}, Facts(d, a)...)
+	lines = append(lines, Fact{Label: "Received", Value: a.Received.UTC().Format("2006-01-02 15:04 MST")})
 	if a.Via != "" {
-		lines = append(lines, Fact{"Address", a.Via})
+		lines = append(lines, Fact{Label: "Address", Value: a.Via})
 	}
 	switch a.ProvenBy {
 	case ByApple:
-		lines = append(lines, Fact{"Signed", "by Apple"})
+		lines = append(lines, Fact{Label: "Signed", Value: "by Apple"})
 	case BySecret:
-		lines = append(lines, Fact{"Signed", "with the address's secret"})
+		lines = append(lines, Fact{Label: "Signed", Value: "with the address's secret"})
 	}
 
 	var b strings.Builder
 	for _, f := range lines {
-		fmt.Fprintf(&b, "%s: %s\n", f.Label, f.Value)
+		if f.USD != "" {
+			fmt.Fprintf(&b, "%s: %s (~%s)\n", f.Label, f.Value, f.USD)
+		} else {
+			fmt.Fprintf(&b, "%s: %s\n", f.Label, f.Value)
+		}
 	}
 	if m := Meaning(d.Event); m != "" {
 		b.WriteString("\n" + m + "\n")
@@ -127,22 +134,22 @@ func Letter(d Delivery, body []byte, a About) (subject, text string) {
 
 // Facts are what a delivery says worth reading before its body, as a letter and the page show
 // them: the app and environment it is about, then what its payload says, a price in another
-// currency put in dollars too, at the rate last read: "38 CNY (~$5.34)".
+// currency in dollars too, at the rate last read, beside it.
 func Facts(d Delivery, a About) []Fact {
 	var out []Fact
 	switch {
 	case a.App != "" && d.BundleID != "":
-		out = append(out, Fact{"App", a.App + " (" + d.BundleID + ")"})
+		out = append(out, Fact{Label: "App", Value: a.App + " (" + d.BundleID + ")"})
 	case d.BundleID != "":
-		out = append(out, Fact{"App", d.BundleID})
+		out = append(out, Fact{Label: "App", Value: d.BundleID})
 	}
 	if d.Environment != "" {
-		out = append(out, Fact{"Environment", d.Environment})
+		out = append(out, Fact{Label: "Environment", Value: d.Environment})
 	}
 	for _, f := range d.Facts {
 		if f.Label == "Price" && d.Price != nil && d.Price.Currency != "USD" {
 			if rate := a.PerUSD[d.Price.Currency]; rate > 0 {
-				f.Value += " (~" + dollars(d.Price.Amount/rate) + ")"
+				f.USD = dollars(d.Price.Amount / rate)
 			}
 		}
 		out = append(out, f)
@@ -173,7 +180,7 @@ func notificationFacts(data map[string]any) []Fact {
 	var facts []Fact
 	add := func(label, value string) {
 		if value != "" {
-			facts = append(facts, Fact{label, value})
+			facts = append(facts, Fact{Label: label, Value: value})
 		}
 	}
 	add("Product", text(tx, "productId"))
@@ -238,12 +245,12 @@ func webhookFacts(attrs map[string]any) []Fact {
 		if suffix == "Value" {
 			label = "State"
 		}
-		facts = append(facts, Fact{label, state(before) + " → " + state(after)})
+		facts = append(facts, Fact{Label: label, Value: state(before) + " → " + state(after)})
 		paired[k], paired["old"+suffix] = true, true
 	}
 	if at, ok := attrs["timestamp"].(string); ok {
 		if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
-			facts = append(facts, Fact{"At", t.UTC().Format("2006-01-02 15:04 MST")})
+			facts = append(facts, Fact{Label: "At", Value: t.UTC().Format("2006-01-02 15:04 MST")})
 		}
 	}
 	for _, k := range keys {
@@ -252,9 +259,9 @@ func webhookFacts(attrs map[string]any) []Fact {
 		}
 		switch v := attrs[k].(type) {
 		case string:
-			facts = append(facts, Fact{words(k), state(v)})
+			facts = append(facts, Fact{Label: words(k), Value: state(v)})
 		case float64, bool:
-			facts = append(facts, Fact{words(k), fmt.Sprint(v)})
+			facts = append(facts, Fact{Label: words(k), Value: fmt.Sprint(v)})
 		}
 	}
 	return facts

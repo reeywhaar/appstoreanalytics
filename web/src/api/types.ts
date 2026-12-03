@@ -115,9 +115,9 @@ export type DeliveryBody = Delivery & {
   body: string;
   decoded: unknown;
   /** What it says worth reading, as its letter does: the app, then a transaction's product,
-   *  price (in dollars too, at the rate last read), dates and status, or a state before and
-   *  after. */
-  facts: { label: string; value: string }[];
+   *  price, dates and status, or a state before and after. usd is a price in another currency
+   *  in dollars, at the rate last read, when there is one. */
+  facts: { label: string; value: string; usd?: string }[];
 };
 
 /** Somebody mailed of webhooks, the kinds of event, and the addresses they are mailed from. */

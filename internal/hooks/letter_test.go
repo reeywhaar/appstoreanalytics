@@ -99,8 +99,8 @@ func TestAPriceIsSaidInDollarsToo(t *testing.T) {
 		rates map[string]float64
 		want  string
 	}{
-		{price(38000, "CNY"), rates, "38 CNY (~$5.71)"},
-		{price(250000000, "JPY"), rates, "250000 JPY (~$1,666.67)"},
+		{price(38000, "CNY"), rates, "38 CNY ~$5.71"},
+		{price(250000000, "JPY"), rates, "250000 JPY ~$1,666.67"},
 		{price(29990, "USD"), rates, "29.99 USD"},
 		{price(38000, "CNY"), nil, "38 CNY"},
 		{price(9000, "EUR"), rates, "9 EUR"},
@@ -108,12 +108,20 @@ func TestAPriceIsSaidInDollarsToo(t *testing.T) {
 		got := ""
 		for _, f := range Facts(c.d, About{PerUSD: c.rates}) {
 			if f.Label == "Price" {
-				got = f.Value
+				got = strings.TrimSpace(f.Value + " ~" + f.USD)
+				if f.USD == "" {
+					got = f.Value
+				}
 			}
 		}
 		if got != c.want {
 			t.Errorf("price = %q, want %q", got, c.want)
 		}
+	}
+	// A letter says the dollars in brackets after it.
+	d := price(38000, "CNY")
+	if _, text := Letter(d, nil, About{PerUSD: rates}); !strings.Contains(text, "Price: 38 CNY (~$5.71)\n") {
+		t.Errorf("letter =\n%s", text)
 	}
 }
 

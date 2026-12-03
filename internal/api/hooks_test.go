@@ -396,8 +396,12 @@ func TestADeliverySaysItsFactsWithItsPriceInDollars(t *testing.T) {
 	for _, raw := range one["facts"].([]any) {
 		f := raw.(map[string]any)
 		said[f["label"].(string)] = f["value"].(string)
+		if usd, ok := f["usd"].(string); ok {
+			said[f["label"].(string)+" in dollars"] = usd
+		}
 	}
-	if said["Price"] != "38 CNY (~$5.71)" || said["Product"] != "coins" || said["Environment"] != "Production" {
+	if said["Price"] != "38 CNY" || said["Price in dollars"] != "$5.71" || said["Product"] != "coins" ||
+		said["Environment"] != "Production" || said["Product in dollars"] != "" {
 		t.Errorf("facts = %v", said)
 	}
 }

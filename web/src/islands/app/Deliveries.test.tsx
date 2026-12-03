@@ -29,7 +29,7 @@ vi.mock("@app/api/actions", () => ({
       decoded: {},
       facts: [
         { label: "Product", value: "coins" },
-        { label: "Price", value: "38 CNY (~$5.71)" },
+        { label: "Price", value: "38 CNY", usd: "$5.71" },
       ],
     }),
 }));
@@ -44,8 +44,13 @@ describe("a delivery", () => {
     expect(screen.queryByRole("button", { name: "Info" })).toBeNull();
     fireEvent.click(line);
     const dialog = await screen.findByRole("dialog");
-    // What it says, as its letter does.
-    expect(await within(dialog).findByText("38 CNY (~$5.71)")).toBeDefined();
+    // What the event says, as its letter does, in a section of its own.
+    expect(await within(dialog).findByText("~$5.71")).toBeDefined();
+    const event = within(dialog).getByRole("heading", {
+      name: "Event",
+    }).parentElement!;
+    expect(within(event).getByText("38 CNY")).toBeDefined();
+    expect(within(event).queryByText("Received")).toBeNull();
     expect(within(dialog).getByText("Price")).toBeDefined();
   });
 });
