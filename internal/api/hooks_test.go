@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -105,7 +106,7 @@ func TestAWebhookIsKeptByTheAddressItCameTo(t *testing.T) {
 		t.Errorf("the ping = %v", signed)
 	}
 	one := body(t, c.do("GET", "/api/hooks/"+toJSON(signed["id"]), ""))
-	if one["body"] != ping || one["decoded"] == nil {
+	if facts, ok := one["facts"].([]any); one["body"] != ping || one["decoded"] == nil || !ok || len(facts) != 0 {
 		t.Errorf("one delivery = %v", one)
 	}
 
@@ -373,5 +374,30 @@ func TestARecipientIsMailedFromTheAddressesChosen(t *testing.T) {
 	}
 	if resp := c.do("POST", "/api/hooks/mails", `{"to":"x@example.com","events":["TEST"],"endpoints":[999]}`); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("an address there is not = %s", resp.Status)
+	}
+}
+
+// A delivery says what it says worth reading, as its letter does: a price in another currency in
+// dollars too, at the rate last read.
+func TestADeliverySaysItsFactsWithItsPriceInDollars(t *testing.T) {
+	s, st := newServer(t)
+	c := signIn(t, s)
+	if err := st.SaveRates(context.Background(), map[string]float64{"CNY": 6.65}); err != nil {
+		t.Fatal(err)
+	}
+	_, path, _ := addEndpoint(t, c, `{"label":"Dots"}`)
+	charge := `{"signedPayload":{"notificationType":"ONE_TIME_CHARGE","data":{"bundleId":"com.acme.dots","environment":"Production",` +
+		`"signedTransactionInfo":{"productId":"coins","price":38000,"currency":"CNY"}}}}`
+	if resp := deliver(t, s, path, "application/json", charge); resp.StatusCode != http.StatusOK {
+		t.Fatalf("a delivery = %s", resp.Status)
+	}
+	one := body(t, c.do("GET", "/api/hooks/"+toJSON(deliveries(t, c)[0]["id"]), ""))
+	said := map[string]string{}
+	for _, raw := range one["facts"].([]any) {
+		f := raw.(map[string]any)
+		said[f["label"].(string)] = f["value"].(string)
+	}
+	if said["Price"] != "38 CNY (~$5.71)" || said["Product"] != "coins" || said["Environment"] != "Production" {
+		t.Errorf("facts = %v", said)
 	}
 }

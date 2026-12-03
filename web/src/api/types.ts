@@ -114,6 +114,10 @@ export type DeliveryBody = Delivery & {
   content_type: string;
   body: string;
   decoded: unknown;
+  /** What it says worth reading, as its letter does: the app, then a transaction's product,
+   *  price (in dollars too, at the rate last read), dates and status, or a state before and
+   *  after. */
+  facts: { label: string; value: string }[];
 };
 
 /** Somebody mailed of webhooks, the kinds of event, and the addresses they are mailed from. */

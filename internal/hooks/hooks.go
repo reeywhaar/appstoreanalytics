@@ -29,6 +29,15 @@ type Delivery struct {
 	// Facts are what it says worth reading before its body: a transaction's product and price, a
 	// version's state before and after.
 	Facts []Fact
+	// Price is a notification's transaction's price, nil for none, so it can be put in dollars
+	// where its fact is shown.
+	Price *Money
+}
+
+// Money is an amount in a currency, by its ISO code.
+type Money struct {
+	Amount   float64
+	Currency string
 }
 
 // Describe reads a body.
@@ -58,6 +67,11 @@ func Describe(body []byte) Delivery {
 		d.BundleID, d.Environment = text(data, "bundleId"), text(data, "environment")
 		d.Summary = join(d.Event, d.BundleID, d.Environment)
 		d.Facts = notificationFacts(data)
+		tx, _ := data["signedTransactionInfo"].(map[string]any)
+		if price, ok := tx["price"].(float64); ok && text(tx, "currency") != "" {
+			// Apple gives a price in thousandths.
+			d.Price = &Money{price / 1000, text(tx, "currency")}
+		}
 		return d
 	}
 

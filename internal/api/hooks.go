@@ -80,6 +80,7 @@ func (s *Server) receiveHook(w http.ResponseWriter, r *http.Request) {
 			Via:      endpoint.Label,
 			ProvenBy: proof.By,
 			Received: s.store.Now(),
+			PerUSD:   s.perUSD(ctx),
 		})
 		bg := context.WithoutCancel(ctx)
 		s.mailing.Go(func() {
@@ -306,17 +307,34 @@ func (s *Server) getHook(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, CodeInvalid, "A delivery's id is a number.")
 		return
 	}
-	h, err := s.store.Hook(r.Context(), id)
+	ctx := r.Context()
+	h, err := s.store.Hook(ctx, id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	d := hooks.Describe(h.Body)
+	facts := hooks.Facts(d, hooks.About{App: s.appNamed(ctx, d.BundleID), PerUSD: s.perUSD(ctx)})
+	if facts == nil {
+		facts = []hooks.Fact{}
+	}
 	writeJSON(w, http.StatusOK, struct {
 		deliveryBody
-		ContentType string `json:"content_type"`
-		Body        string `json:"body"`
-		Decoded     any    `json:"decoded"`
-	}{deliveryOf(*h), h.ContentType, strings.ToValidUTF8(string(h.Body), "�"), hooks.Describe(h.Body).Decoded})
+		ContentType string       `json:"content_type"`
+		Body        string       `json:"body"`
+		Decoded     any          `json:"decoded"`
+		Facts       []hooks.Fact `json:"facts"`
+	}{deliveryOf(*h), h.ContentType, strings.ToValidUTF8(string(h.Body), "�"), d.Decoded, facts})
+}
+
+// perUSD is what a dollar buys in each currency, as last read, or nil for none: a price in
+// dollars too is a help, and none is no reason to fail.
+func (s *Server) perUSD(ctx context.Context) map[string]float64 {
+	rates, _, err := s.store.Rates(ctx)
+	if err != nil || len(rates) == 0 {
+		return nil
+	}
+	return rates
 }
 
 // addHookMail adds somebody to mail of the kinds of event they choose.

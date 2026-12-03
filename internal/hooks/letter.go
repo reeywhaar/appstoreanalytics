@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,8 +15,8 @@ import (
 
 // Fact is one thing a delivery says, labelled for a person.
 type Fact struct {
-	Label string
-	Value string
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // Title is an event as a person names it: "Test notification", "Subscribed: initial buy". One
@@ -62,6 +63,9 @@ type About struct {
 	// ProvenBy is who it is proven to come from: ByApple, BySecret.
 	ProvenBy string
 	Received time.Time
+	// PerUSD is what a dollar buys in each currency, as last read, to say a price in another
+	// currency in dollars too; nil for none.
+	PerUSD map[string]float64
 }
 
 // Letter is a delivery as a message to a person: a subject saying what happened and to which
@@ -85,17 +89,7 @@ func Letter(d Delivery, body []byte, a About) (subject, text string) {
 		subject += " (Sandbox)"
 	}
 
-	lines := []Fact{{"Event", title}}
-	switch {
-	case a.App != "" && d.BundleID != "":
-		lines = append(lines, Fact{"App", a.App + " (" + d.BundleID + ")"})
-	case d.BundleID != "":
-		lines = append(lines, Fact{"App", d.BundleID})
-	}
-	if d.Environment != "" {
-		lines = append(lines, Fact{"Environment", d.Environment})
-	}
-	lines = append(lines, d.Facts...)
+	lines := append([]Fact{{"Event", title}}, Facts(d, a)...)
 	lines = append(lines, Fact{"Received", a.Received.UTC().Format("2006-01-02 15:04 MST")})
 	if a.Via != "" {
 		lines = append(lines, Fact{"Address", a.Via})
@@ -129,6 +123,46 @@ func Letter(d Delivery, body []byte, a About) (subject, text string) {
 	b.WriteString(":\n\n")
 	b.WriteString(strings.ToValidUTF8(string(body), "�"))
 	return subject, b.String()
+}
+
+// Facts are what a delivery says worth reading before its body, as a letter and the page show
+// them: the app and environment it is about, then what its payload says, a price in another
+// currency put in dollars too, at the rate last read: "38 CNY (~$5.34)".
+func Facts(d Delivery, a About) []Fact {
+	var out []Fact
+	switch {
+	case a.App != "" && d.BundleID != "":
+		out = append(out, Fact{"App", a.App + " (" + d.BundleID + ")"})
+	case d.BundleID != "":
+		out = append(out, Fact{"App", d.BundleID})
+	}
+	if d.Environment != "" {
+		out = append(out, Fact{"Environment", d.Environment})
+	}
+	for _, f := range d.Facts {
+		if f.Label == "Price" && d.Price != nil && d.Price.Currency != "USD" {
+			if rate := a.PerUSD[d.Price.Currency]; rate > 0 {
+				f.Value += " (~" + dollars(d.Price.Amount/rate) + ")"
+			}
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// dollars is an amount in dollars as a person reads it: "$5.34", "$1,234.50".
+func dollars(x float64) string {
+	cents := int64(math.Round(x * 100))
+	whole, frac := cents/100, cents%100
+	digits := strconv.FormatInt(whole, 10)
+	var b strings.Builder
+	for i, c := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(c)
+	}
+	return fmt.Sprintf("$%s.%02d", b.String(), frac)
 }
 
 // notificationFacts are what an App Store Server Notification's data says of the purchase it

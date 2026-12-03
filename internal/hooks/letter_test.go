@@ -80,6 +80,43 @@ func TestANotificationIsMailedAsWhatHappenedToWhichApp(t *testing.T) {
 	}
 }
 
+// A price in another currency is said in dollars too, at the rate last read; one in dollars, or
+// in a currency with no rate, as it is.
+func TestAPriceIsSaidInDollarsToo(t *testing.T) {
+	price := func(amount float64, currency string) Delivery {
+		body, _ := json.Marshal(map[string]string{"signedPayload": unsigned(map[string]any{
+			"notificationType": "ONE_TIME_CHARGE",
+			"data": map[string]any{
+				"bundleId":              "com.acme.wengi",
+				"signedTransactionInfo": unsigned(map[string]any{"productId": "coins", "price": amount, "currency": currency}),
+			},
+		})})
+		return Describe(body)
+	}
+	rates := map[string]float64{"CNY": 6.65, "JPY": 150}
+	for _, c := range []struct {
+		d     Delivery
+		rates map[string]float64
+		want  string
+	}{
+		{price(38000, "CNY"), rates, "38 CNY (~$5.71)"},
+		{price(250000000, "JPY"), rates, "250000 JPY (~$1,666.67)"},
+		{price(29990, "USD"), rates, "29.99 USD"},
+		{price(38000, "CNY"), nil, "38 CNY"},
+		{price(9000, "EUR"), rates, "9 EUR"},
+	} {
+		got := ""
+		for _, f := range Facts(c.d, About{PerUSD: c.rates}) {
+			if f.Label == "Price" {
+				got = f.Value
+			}
+		}
+		if got != c.want {
+			t.Errorf("price = %q, want %q", got, c.want)
+		}
+	}
+}
+
 // A webhook's state change is said as before and after, and the subject says where it got to.
 func TestAWebhookIsMailedAsTheStateItMovedTo(t *testing.T) {
 	body := []byte(`{"data":{"type":"appStoreVersionAppVersionStateUpdated","id":"7c81","version":1,

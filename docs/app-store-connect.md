@@ -204,7 +204,8 @@ which app it is about, so its address's label stands in.
 
 The body opens with labelled lines: the event, the app and environment, then what the payload
 says worth reading first. For a notification that is its transaction's product, price (Apple's
-thousandths as units), dates, status and auto-renew; for a webhook, each `old…`/`new…` pair as
+thousandths as units, and in another currency in dollars too, `38 CNY (~$5.71)`, at the exchange
+rate last read; with none read, as it is), dates, status and auto-renew; for a webhook, each `old…`/`new…` pair as
 one before → after line, and when it happened. Then what Apple says the event means, and the
 whole payload, its signed parts opened up.
 

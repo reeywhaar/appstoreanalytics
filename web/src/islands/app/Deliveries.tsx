@@ -152,6 +152,12 @@ function Details({ delivery: d }: { delivery: Delivery }) {
           <span className="text-faint">({ago(d.received_at)})</span>
         </Row>
         {d.summary ? <Row term="Summary">{d.summary}</Row> : null}
+        {/* What it says, as its letter does, before where it came through and how. */}
+        {one.data?.facts.map((f) => (
+          <Row key={f.label} term={f.label}>
+            {f.value}
+          </Row>
+        ))}
         {d.via ? <Row term="Address">{d.via}</Row> : null}
         <Row term="Origin">
           <Origin delivery={d} />

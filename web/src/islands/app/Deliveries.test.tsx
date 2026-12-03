@@ -27,11 +27,15 @@ vi.mock("@app/api/actions", () => ({
       content_type: "application/json",
       body: "{}",
       decoded: {},
+      facts: [
+        { label: "Product", value: "coins" },
+        { label: "Price", value: "38 CNY (~$5.71)" },
+      ],
     }),
 }));
 
 describe("a delivery", () => {
-  it("opens from a press anywhere on its line", async () => {
+  it("opens from a press anywhere on its line, saying what it says", async () => {
     mount(<Deliveries />);
     const line = await screen.findByRole("button", {
       name: /TEST · com\.example\.wallape · Production/,
@@ -39,6 +43,9 @@ describe("a delivery", () => {
     expect(within(line).getByText("signed by Apple")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Info" })).toBeNull();
     fireEvent.click(line);
-    expect(await screen.findByRole("dialog")).toBeDefined();
+    const dialog = await screen.findByRole("dialog");
+    // What it says, as its letter does.
+    expect(await within(dialog).findByText("38 CNY (~$5.71)")).toBeDefined();
+    expect(within(dialog).getByText("Price")).toBeDefined();
   });
 });
