@@ -415,6 +415,16 @@ func (s *Store) knownFromSales(ctx context.Context, from, to string, days []map[
 //
 // Apps and items are named from what Apple called them; an in-app purchase also says its app.
 // The item breakdown is of in-app purchases only: an app bought is the app, which has its own.
+// ByCountry is one measure over a range of days by country, the largest first, each country's
+// apps apart where every app is read: what a day's dialog lists, for any measure, where a report
+// has only the few its page lists by country.
+func (s *Store) ByCountry(ctx context.Context, from, to, appID, metric string) ([]map[string]any, error) {
+	if !slices.ContainsFunc(reports, func(g []string) bool { return slices.Contains(g, metric) }) {
+		return nil, Invalid("%q is no measure here.", metric)
+	}
+	return s.breakdown(ctx, "territory", from, to, appID, metric)
+}
+
 func (s *Store) breakdown(ctx context.Context, by, from, to, appID string, metrics ...string) ([]map[string]any, error) {
 	query, args := breakdownQuery(by, from, to, appID, metrics)
 	rows, err := s.reader.QueryContext(ctx, query, args...)

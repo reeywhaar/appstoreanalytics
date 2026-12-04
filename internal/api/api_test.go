@@ -290,6 +290,44 @@ func TestNoCORSHeaderIsEverEmitted(t *testing.T) {
 	}
 }
 
+// Any measure is told by country over a range, the largest first, each country's apps apart where
+// every app is read: a day's sessions, which a report's countries do not carry.
+func TestAMeasureIsToldByCountry(t *testing.T) {
+	s, st := newServer(t)
+	ctx := context.Background()
+	st.SaveApps(ctx, []store.App{{ID: "42", Name: "Dots"}, {ID: "43", Name: "Lines"}})
+	measured := []store.Measured{
+		{AppID: "42", Day: "2026-11-14", Metric: store.MetricSessions, Territory: "US", Value: 20},
+		{AppID: "43", Day: "2026-11-14", Metric: store.MetricSessions, Territory: "US", Value: 4},
+		{AppID: "42", Day: "2026-11-14", Metric: store.MetricSessions, Territory: "DE", Value: 6},
+		{AppID: "42", Day: "2026-11-13", Metric: store.MetricSessions, Territory: "FR", Value: 9},
+		{AppID: "42", Day: "2026-11-14", Metric: store.MetricFirstDownloads, Territory: "US", Value: 3},
+	}
+	st.SaveInstance(ctx, store.Instance{ID: "i", AppID: "42", Report: "r"}, nil, measured, nil)
+	c := signIn(t, s)
+
+	got := body(t, c.do("GET", "/api/countries?from=2026-11-14&to=2026-11-14&measure=sessions", ""))
+	rows := got["countries"].([]any)
+	var said []string
+	for _, raw := range rows {
+		r := raw.(map[string]any)
+		said = append(said, fmt.Sprint(r["id"], " ", r[store.MetricSessions]))
+	}
+	if strings.Join(said, ", ") != "US 24, DE 6" {
+		t.Errorf("countries = %v", said)
+	}
+	us := rows[0].(map[string]any)["by_app"].(map[string]any)
+	if us["42"].(map[string]any)[store.MetricSessions] != 20.0 || us["43"].(map[string]any)[store.MetricSessions] != 4.0 {
+		t.Errorf("US by app = %v", us)
+	}
+	if one := body(t, c.do("GET", "/api/countries?from=2026-11-14&to=2026-11-14&measure=sessions&app=43", ""))["countries"].([]any); len(one) != 1 {
+		t.Errorf("one app's = %v", one)
+	}
+	if resp := c.do("GET", "/api/countries?from=2026-11-14&to=2026-11-14&measure=salaries", ""); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("no such measure = %s", resp.Status)
+	}
+}
+
 func TestACrossSiteWriteIsRefused(t *testing.T) {
 	s, _ := newServer(t)
 	r := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{}`))

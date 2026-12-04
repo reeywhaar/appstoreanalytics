@@ -17,6 +17,9 @@ export const qk = {
   reports: ["report"] as const,
   report: (ask: Ask) =>
     ["report", ask.days, ask.app ?? "", ask.from ?? "", ask.to ?? ""] as const,
+  /** One measure by country over a range; under report, so a sync makes it stale too. */
+  countries: (from: string, to: string, app: string, measure: string) =>
+    ["report", "countries", from, to, app, measure] as const,
   /** Every day of one app or all, for the charts; under report, so a sync makes it stale too. */
   history: (app: string) => ["report", "history", app] as const,
 };

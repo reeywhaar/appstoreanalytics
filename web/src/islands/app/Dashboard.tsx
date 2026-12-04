@@ -7,6 +7,7 @@ import {
 
 import {
   getApps,
+  getCountries,
   getHistory,
   getReport,
   getStatus,
@@ -442,8 +443,9 @@ function plot(line: Line, m: Metric) {
 }
 
 /**
- * A day of one measure by country, under its apps in its chart's dialog, from that day's own
- * report: each country's part, in each app's colour where every app is read.
+ * A day of one measure by country, under its apps in its chart's dialog: each country's part, in
+ * each app's colour where every app is read. Asked of the measure itself, since a report's
+ * countries carry only the few its page lists.
  */
 function DayCountries({
   day,
@@ -456,10 +458,11 @@ function DayCountries({
   line: Line;
   cell: (n: number) => string;
 }) {
-  const ask: Ask = { days: 1, from: day, to: day, app: line.app ?? undefined };
+  const app = line.app ?? undefined;
   const one = useQuery({
-    queryKey: qk.report(ask),
-    queryFn: ({ signal }) => getReport(ask, signal),
+    queryKey: qk.countries(day, day, app ?? "", measure),
+    queryFn: ({ signal }) =>
+      getCountries({ from: day, to: day, app, measure }, signal),
   });
   if (one.error) {
     return <p className="text-sm text-accent">{messageOf(one.error)}</p>;

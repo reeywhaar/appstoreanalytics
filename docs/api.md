@@ -94,6 +94,15 @@ A row of `countries`, `sources` or `in_app` has a `by_app` of its own when every
 each app's part of the row, by app id, in the row's measures, for bars that show whose they are.
 The rows of `apps` have none, being each one app's already.
 
+## One measure by country
+
+`GET /api/countries?measure=sessions` is one measure over a range by country, the largest first:
+`{"from", "to", "previous_from", "app", "countries": [{"id", "name", "<measure>", "by_app"}]}`.
+It takes the range a report does, `from`, `to` or `days`, and `app`. `measure` is any of a
+report's, where a report's `countries` carry only `first_downloads`, `proceeds` and `page_views`;
+another is `400 invalid`. `by_app` is each app's part, with every app read. A chart's day dialog
+asks it for that day.
+
 ## Every day, for scrolling back
 
 `GET /api/history`, with `app` as for a report, is the days measured a year at a time:

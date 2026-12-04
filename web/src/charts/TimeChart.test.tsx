@@ -163,6 +163,8 @@ describe("a day's dialog", () => {
     fireEvent.keyDown(chart, { key: "Enter" });
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("By country, 2026-11-15")).toBeDefined();
+    // One app's chart has no apps to list, and does not say none had any.
+    expect(within(dialog).queryByText(/No app had any/)).toBeNull();
   });
 });
 

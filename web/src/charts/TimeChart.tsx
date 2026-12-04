@@ -682,7 +682,7 @@ export function TimeChart({
             <div className="flex flex-col gap-5">
               <DayApps
                 label={`${label}, ${days[detail]}`}
-                shares={many ? ranked(many, detail) : []}
+                shares={many ? ranked(many, detail) : null}
                 total={values[detail]}
                 format={format}
                 cell={cell}
@@ -748,7 +748,8 @@ function DayApps({
   cell,
 }: {
   label: string;
-  shares: Share[];
+  /** Each app's part, or null where the chart is one app's, which has none to list. */
+  shares: Share[] | null;
   total: number | undefined;
   format: (n: number) => string;
   cell: (n: number) => string;
@@ -759,7 +760,7 @@ function DayApps({
   return (
     <div className="flex flex-col gap-3">
       <div className="text-2xl font-semibold tabular-nums">{format(total)}</div>
-      {shares.length > 0 ? (
+      {shares === null ? null : shares.length > 0 ? (
         <BarList
           label={label}
           named="App"

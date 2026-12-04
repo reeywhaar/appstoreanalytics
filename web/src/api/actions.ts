@@ -3,14 +3,15 @@ import type {
   App,
   AppleApp,
   AppleSender,
+  By,
   ConnectTo,
-  HookEndpoint,
   Delivery,
   DeliveryBody,
   History,
+  HookEndpoint,
   HookMail,
-  Hooks,
   HookSender,
+  Hooks,
   Me,
   NewHookEndpoint,
   Relay,
@@ -38,6 +39,22 @@ export type Ask = { days: number; app?: string; from?: string; to?: string };
 
 export const getReport = ({ days, app, from, to }: Ask, signal?: AbortSignal) =>
   request<Report>(`/api/report${query({ days, app, from, to })}`, { signal });
+
+/** One measure by country over a range, of one app or all: any measure, where a report's
+ *  countries carry only those its page lists. */
+export const getCountries = (
+  {
+    from,
+    to,
+    app,
+    measure,
+  }: { from: string; to: string; app?: string; measure: string },
+  signal?: AbortSignal,
+) =>
+  request<{ countries: By[] }>(
+    `/api/countries${query({ from, to, app, measure })}`,
+    { signal },
+  );
 
 /** A year of the history: the latest, or the one before `before`. */
 export const getHistory = (

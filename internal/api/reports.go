@@ -328,6 +328,24 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// countries is one measure over a range by country: `measure`, any of a report's, over the range
+// a report takes, from, to or days, of one app or every one.
+func (s *Server) countries(w http.ResponseWriter, r *http.Request) {
+	sp, ok := s.spanOf(w, r)
+	if !ok {
+		return
+	}
+	rows, err := s.store.ByCountry(r.Context(), sp.From, sp.To, sp.App, r.URL.Query().Get("measure"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		span
+		Countries []map[string]any `json:"countries"`
+	}{sp, rows})
+}
+
 // sync starts a pass now, unless one is running, which is the pass asked for.
 func (s *Server) sync(w http.ResponseWriter, r *http.Request) {
 	started := s.pull != nil && s.pull.Wake()
