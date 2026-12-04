@@ -32,10 +32,12 @@ export const getAuthMe = () => request<Me>("/api/auth/me");
 export const getApps = () => request<App[]>("/api/apps");
 
 /** What a report is asked for: so many days up to the last one known, of one app or all. */
-export type Ask = { days: number; app?: string };
+/** What a report is asked for: so many days up to the last one known, or from one day to
+ *  another, of one app or all. */
+export type Ask = { days: number; app?: string; from?: string; to?: string };
 
-export const getReport = ({ days, app }: Ask, signal?: AbortSignal) =>
-  request<Report>(`/api/report${query({ days, app })}`, { signal });
+export const getReport = ({ days, app, from, to }: Ask, signal?: AbortSignal) =>
+  request<Report>(`/api/report${query({ days, app, from, to })}`, { signal });
 
 /** A year of the history: the latest, or the one before `before`. */
 export const getHistory = (

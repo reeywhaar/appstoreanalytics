@@ -330,6 +330,7 @@ func TestAReportIsOfARangeOfDaysEndingOnTheLastDownloadsMeasured(t *testing.T) {
 		"?from=2026-11-14&to=2026-11-01": http.StatusBadRequest,
 		"?from=14.11.2026":               http.StatusBadRequest,
 		"?from=2026-11-01&to=2026-11-14": http.StatusOK,
+		"?from=2026-11-14&to=2026-11-14": http.StatusOK,
 	} {
 		if resp := c.do("GET", "/api/report"+query, ""); resp.StatusCode != status {
 			t.Errorf("%s = %s, want %d", query, resp.Status, status)

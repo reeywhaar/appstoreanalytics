@@ -435,7 +435,65 @@ function plot(line: Line, m: Metric) {
     onEarlier: line.earlier,
     series: line.app === null ? appSeries(line, m, values) : undefined,
     color: line.app === null ? undefined : line.colors.get(line.app),
+    more: (day: string, cell: (n: number) => string) => (
+      <DayCountries day={day} measure={m} line={line} cell={cell} />
+    ),
   };
+}
+
+/**
+ * A day of one measure by country, under its apps in its chart's dialog, from that day's own
+ * report: each country's part, in each app's colour where every app is read.
+ */
+function DayCountries({
+  day,
+  measure,
+  line,
+  cell,
+}: {
+  day: string;
+  measure: Metric;
+  line: Line;
+  cell: (n: number) => string;
+}) {
+  const ask: Ask = { days: 1, from: day, to: day, app: line.app ?? undefined };
+  const one = useQuery({
+    queryKey: qk.report(ask),
+    queryFn: ({ signal }) => getReport(ask, signal),
+  });
+  if (one.error) {
+    return <p className="text-sm text-accent">{messageOf(one.error)}</p>;
+  }
+  if (!one.data) return <Dummy className="h-24" />;
+  const rows = one.data.countries.filter((c) => (c[measure] ?? 0) !== 0);
+  // Nothing by country, as crashes, which Apple does not split: the dialog is its apps alone.
+  if (rows.length === 0) return null;
+  const total = rows.reduce((t, c) => t + (c[measure] ?? 0), 0);
+  const share = (v: number) => (total > 0 ? (v / total) * 100 : 0);
+  return (
+    <BarList
+      label={`By country, ${day}`}
+      named="Country"
+      color={oneApp(line)}
+      columns={[
+        { label: "Value", format: cell },
+        {
+          label: "Share",
+          format: (n) => `${n < 1 && n > 0 ? "<1" : Math.round(n)}%`,
+        },
+      ]}
+      rows={rows.map((c) => ({
+        id: c.id,
+        name: country(c.id),
+        text: country(c.id),
+        values: [c[measure] ?? 0, share(c[measure] ?? 0)],
+        parts: partsOf(line, c, [measure])?.map((p) => ({
+          ...p,
+          values: [p.values[0]!, share(p.values[0]!)],
+        })),
+      }))}
+    />
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { TimeChart } from "@app/charts/TimeChart";
@@ -145,6 +145,26 @@ function picked(values: number[]) {
   );
   return { chart, lines };
 }
+
+describe("a day's dialog", () => {
+  it("opens for one app too when there is more of the day to show", async () => {
+    mount(
+      <TimeChart
+        label="Proceeds"
+        days={days}
+        values={[1, 2]}
+        format={String}
+        axis={String}
+        more={(day) => <p>By country, {day}</p>}
+      />,
+    );
+    const chart = screen.getByRole("group", { name: /^Proceeds/ });
+    fireEvent.focus(chart);
+    fireEvent.keyDown(chart, { key: "Enter" });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("By country, 2026-11-15")).toBeDefined();
+  });
+});
 
 describe("a day's readout of its apps", () => {
   it("lists those with anything, the largest first", () => {

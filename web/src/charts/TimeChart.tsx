@@ -5,6 +5,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -63,6 +64,7 @@ export function TimeChart({
   whole = true,
   height = 168,
   onEarlier,
+  more,
 }: {
   label: string;
   days: string[];
@@ -86,6 +88,8 @@ export function TimeChart({
   height?: number;
   /** Asks for the days before the earliest there is, as the strip nears its start. */
   onEarlier?: () => void;
+  /** More of a day for its dialog, under its apps: the same measure by country. */
+  more?: (day: string, cell: (n: number) => string) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -282,8 +286,10 @@ export function TimeChart({
   const [detail, setDetail] = useState<number | null>(null);
   // Closed, the dialog hands focus back to the chart, which is not the keyboard arriving.
   const back = useRef(false);
+  // A day opens a dialog of its own where there is more to it: its apps, or what more gives.
+  const openable = many !== null || more !== undefined;
   const open = (i: number) => {
-    if (!many) return;
+    if (!openable) return;
     back.current = true;
     setDetail(i);
   };
@@ -311,7 +317,7 @@ export function TimeChart({
       Home: -n,
       End: n,
     };
-    if ((e.key === "Enter" || e.key === " ") && at !== null && many) {
+    if ((e.key === "Enter" || e.key === " ") && at !== null && openable) {
       e.preventDefault();
       open(at);
       return;
@@ -558,7 +564,7 @@ export function TimeChart({
                 width={plotW}
                 height={plotH}
                 fill="transparent"
-                className={many ? "cursor-pointer" : undefined}
+                className={openable ? "cursor-pointer" : undefined}
                 onPointerMove={(e) => {
                   if (e.pointerType === "mouse") pick(e);
                 }}
@@ -661,7 +667,7 @@ export function TimeChart({
         </p>
       </div>
       {/* Beside the chart rather than in it: focus moving into the dialog is not the chart's. */}
-      {many ? (
+      {openable ? (
         <Dialog
           open={detail !== null}
           onClose={() => setDetail(null)}
@@ -673,13 +679,18 @@ export function TimeChart({
           }
         >
           {detail !== null ? (
-            <DayApps
-              label={`${label}, ${days[detail]}`}
-              shares={ranked(many, detail)}
-              total={values[detail]}
-              format={format}
-              cell={cell}
-            />
+            <div className="flex flex-col gap-5">
+              <DayApps
+                label={`${label}, ${days[detail]}`}
+                shares={many ? ranked(many, detail) : []}
+                total={values[detail]}
+                format={format}
+                cell={cell}
+              />
+              {values[detail] !== undefined
+                ? more?.(days[detail]!, cell)
+                : null}
+            </div>
           ) : null}
         </Dialog>
       ) : null}
