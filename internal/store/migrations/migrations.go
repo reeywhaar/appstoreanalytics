@@ -35,6 +35,7 @@ var all = []Migration{
 	sessionIP,
 	appProblem,
 	requestReceivedAt,
+	failureDetails,
 }
 
 // exec runs a statement block as one migration.

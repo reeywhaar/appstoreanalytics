@@ -232,6 +232,9 @@ export type Part = {
   ok_at: number | null;
   /** Why it last failed, null when it went through or has not run. */
   error: string | null;
+  /** The rest of what is known of that: the request and Apple's whole response, or the error as
+   *  it came. Null when the sentence says all of it. */
+  details: string | null;
 };
 
 /**
@@ -258,6 +261,8 @@ export type AppRequests = {
   snapshot_received_at: number | null;
   /** Why the last sync could not read its reports, null when it could. */
   problem: string | null;
+  /** The rest of what is known of that, as a part's details are. */
+  problem_details: string | null;
 };
 
 export type Status = {

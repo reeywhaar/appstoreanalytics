@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Part, Status } from "@app/api/types";
 import { pending } from "@app/islands/app/pending";
 
-const part: Part = { ran_at: 1, ok_at: 1, error: null };
+const part: Part = { ran_at: 1, ok_at: 1, error: null, details: null };
 
 function status(analytics: Partial<Status["analytics"]>, apps = part): Status {
   return {

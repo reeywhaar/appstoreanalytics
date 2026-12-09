@@ -15,7 +15,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +55,12 @@ type Error struct {
 	Status int
 	Code   string
 	Detail string
+	// Request is the method and address it answered, and Header and Body the whole of the
+	// response, for Details: Why makes a sentence of it, and the sentence's advice is not always
+	// what was wrong.
+	Request string
+	Header  http.Header
+	Body    []byte
 }
 
 func (e *Error) Error() string {
@@ -87,6 +95,39 @@ func Why(err error) string {
 		return "App Store Connect could not be reached: " + err.Error()
 	}
 	return err.Error()
+}
+
+// Details is everything known of an error past the sentence Why makes of it: the error as it
+// came, and for a refusal the request it answered and Apple's whole response, its headers and its
+// body, JSON laid out to be read.
+func Details(err error) string {
+	if err == nil {
+		return ""
+	}
+	var e *Error
+	if !errors.As(err, &e) || e.Request == "" {
+		return err.Error()
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n\n%s\n\nHTTP %d %s\n", err.Error(), e.Request, e.Status, http.StatusText(e.Status))
+	for _, name := range slices.Sorted(maps.Keys(e.Header)) {
+		// Not one Apple is known to send, and not one anybody reading this needs.
+		if name == "Set-Cookie" {
+			continue
+		}
+		for _, v := range e.Header[name] {
+			fmt.Fprintf(&b, "%s: %s\n", name, v)
+		}
+	}
+	if len(e.Body) > 0 {
+		var pretty bytes.Buffer
+		if json.Indent(&pretty, e.Body, "", "  ") == nil {
+			fmt.Fprintf(&b, "\n%s", pretty.Bytes())
+		} else {
+			fmt.Fprintf(&b, "\n%s", e.Body)
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 func detail(err error) string {
@@ -167,9 +208,13 @@ func (c *Client) do(ctx context.Context, method, path string, payload []byte, ac
 	return resp.Body, nil
 }
 
-// refusal reads Apple's error document, keeping its first error's words.
+// refusal reads Apple's error document, keeping its first error's words, and the whole of the
+// response for Details.
 func refusal(resp *http.Response) error {
-	e := &Error{Status: resp.StatusCode}
+	e := &Error{Status: resp.StatusCode, Header: resp.Header}
+	if resp.Request != nil {
+		e.Request = resp.Request.Method + " " + resp.Request.URL.String()
+	}
 	var doc struct {
 		Errors []struct {
 			Code   string `json:"code"`
@@ -178,6 +223,7 @@ func refusal(resp *http.Response) error {
 		} `json:"errors"`
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	e.Body = raw
 	if json.Unmarshal(raw, &doc) == nil && len(doc.Errors) > 0 {
 		e.Code = doc.Errors[0].Code
 		e.Detail = doc.Errors[0].Detail

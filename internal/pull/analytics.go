@@ -49,11 +49,8 @@ func (p *Puller) analytics(ctx context.Context, apps []store.App) error {
 // problem keeps why an app's reports could not be read this pass, or that they could, for the
 // status page to say which app went wrong. Not keeping it is no reason to stop the pass.
 func (p *Puller) problem(ctx context.Context, appID string, err error) {
-	why := ""
-	if err != nil {
-		why = reason(err)
-	}
-	if err := p.st.SetAppProblem(ctx, appID, why); err != nil {
+	why, details := reason(err)
+	if err := p.st.SetAppProblem(ctx, appID, why, details); err != nil {
 		p.log.Warn("an app's problem could not be kept", "app", appID, "error", err.Error())
 	}
 }

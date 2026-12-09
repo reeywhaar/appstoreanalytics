@@ -10,6 +10,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"io"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -155,5 +157,39 @@ func TestARefusedKeyIsSaidInWords(t *testing.T) {
 	_, err := New(cred).Apps(context.Background())
 	if StatusOf(err) != http.StatusUnauthorized || !strings.Contains(Why(err), "refused the key") {
 		t.Errorf("err = %v, why = %q", err, Why(err))
+	}
+}
+
+// What the sentence leaves out is there to read: the request, and Apple's whole response.
+func TestARefusalKeepsTheWholeResponse(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Request-Id", "R1")
+		w.WriteHeader(http.StatusUnauthorized)
+		io.WriteString(w, `{"errors":[{"status":"401","code":"NOT_AUTHORIZED","title":"Authentication credentials are missing or invalid.","detail":"Provide a properly configured and signed bearer token."}]}`)
+	}))
+	defer srv.Close()
+	cred := credentials(t)
+	cred.BaseURL = srv.URL
+	_, err := New(cred).Apps(context.Background())
+	got := Details(err)
+	for _, want := range []string{
+		"App Store Connect answered 401: Provide a properly configured and signed bearer token.",
+		"GET " + srv.URL + "/v1/apps",
+		"HTTP 401 Unauthorized",
+		"X-Request-Id: R1",
+		"\n{\n  \"errors\": [\n",
+		`"code": "NOT_AUTHORIZED"`,
+		`"title": "Authentication credentials are missing or invalid."`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("details lack %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Bearer") {
+		t.Errorf("details carry the token:\n%s", got)
+	}
+	if got := Details(errors.New("dial tcp: no route to host")); got != "dial tcp: no route to host" {
+		t.Errorf("an error with no response = %q, want it as it came", got)
 	}
 }

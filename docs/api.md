@@ -192,20 +192,24 @@ session from before addresses were kept.
 {
   "running": true,
   "reading": "analytics",
-  "apps": {"count": 2, "part": {"ran_at": 1763251200, "ok_at": 1763251200, "error": null}},
+  "apps": {"count": 2, "part": {"ran_at": 1763251200, "ok_at": 1763251200, "error": null, "details": null}},
   "analytics": {"first": "2024-01-01", "last": "2026-11-14", "instances": 412,
                 "requested_apps": 8, "requested_since": 1763244000,
-                "part": {"ran_at": 1763251200, "ok_at": null, "error": "…"}},
+                "part": {"ran_at": 1763251200, "ok_at": null, "error": "…", "details": "…"}},
   "sales": {"on": true, "first": "2025-11-16", "last": "2026-11-15", "days": 365, "part": {"…": "…"}},
   "rates": {"at": 1763251200, "part": {"…": "…"}},
   "requests": [{"app_id": "1234567890", "name": "Dots", "read": 36,
                 "ongoing": "running", "ongoing_since": 1763244000, "ongoing_latest": "2026-11-28",
-                "snapshot_since": 1763244000, "snapshot_latest": "2026-11-17", "problem": null}]
+                "snapshot_since": 1763244000, "snapshot_latest": "2026-11-17",
+                "problem": null, "problem_details": null}]
 }
 ```
 
 `reading` is the part under way, and `null` between passes. `error` is why the part last did not
-go through, in words for a person, and `null` when it did. `first` and `last` are the days
+go through, in words for a person, and `null` when it did. `details` is the rest of what is known
+of it: the error as it came and, for a request App Store Connect refused, the request and the
+whole response, its headers and its body, JSON laid out to be read. It is `null` when `error`
+already says all of it. `first` and `last` are the days
 measured or read, `null` before any.
 
 `sales` is the sales reports read, which fill in what analytics reports have not said yet; `on` is
@@ -222,7 +226,7 @@ for, `null` for none, and `snapshot_latest` the processing date of its report, k
 deletes it a month on, and `snapshot_received_at` when it was received here. For a report received before its time
 was kept, it is when the reports of its day were received. Apple has no "pending": nothing delivered means Apple is still preparing
 it, usually for a day or two. `problem` is why the last sync could not read the app's reports,
-`null` when it could; an app with none of either is not listed, nor one App Store Connect no
+`null` when it could, and `problem_details` the rest of it, as a part's `details` are; an app with none of either is not listed, nor one App Store Connect no
 longer lists, whose history stays on the dashboard.
 
 `POST /api/sync` starts a pass now and answers `202` with `{"started": true}`, or

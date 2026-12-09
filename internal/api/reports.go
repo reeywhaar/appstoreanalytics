@@ -234,6 +234,8 @@ type part struct {
 	RanAt *int64  `json:"ran_at"`
 	OKAt  *int64  `json:"ok_at"`
 	Error *string `json:"error"`
+	// Details is the rest of what is known of the error, Apple's whole response among it.
+	Details *string `json:"details"`
 }
 
 // orNull is s, or nil for "": what there is none of, as the page is told.
@@ -249,7 +251,7 @@ func partOf(states map[string]store.SyncState, name string) part {
 	if !ok {
 		return part{}
 	}
-	p := part{Error: orNull(st.Error)}
+	p := part{Error: orNull(st.Error), Details: orNull(st.Details)}
 	ran := st.RanAt.Unix()
 	p.RanAt = &ran
 	if !st.OKAt.IsZero() {

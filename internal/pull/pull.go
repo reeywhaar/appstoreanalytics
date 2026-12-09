@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -128,12 +129,11 @@ func (p *Puller) Pass(ctx context.Context) {
 // Not for a part cut short by the server stopping, which neither went through nor failed, and
 // whose last outcome stands until the next pass reads it again.
 func (p *Puller) record(ctx context.Context, part string, err error) {
-	why := ""
+	why, details := reason(err)
 	if err != nil {
-		why = reason(err)
 		p.log.Warn("sync part did not go through", "part", part, "why", why, "error", err.Error())
 	}
-	if err := p.st.SetSyncState(ctx, part, why); err != nil {
+	if err := p.st.SetSyncState(ctx, part, why, details); err != nil {
 		p.log.Error("sync state could not be kept", "part", part, "error", err.Error())
 	}
 }
@@ -149,12 +149,23 @@ func (f *failure) Unwrap() error { return f.err }
 
 func explain(why string, err error) error { return &failure{why: why, err: err} }
 
-func reason(err error) string {
+// reason is the sentence a person is shown for err, "" for none, and the rest of what is known
+// of it: "" too when the sentence already says all of it.
+func reason(err error) (why, details string) {
+	if err == nil {
+		return "", ""
+	}
 	var f *failure
 	if errors.As(err, &f) {
-		return f.why
+		why = f.why
+	} else {
+		why = asc.Why(err)
 	}
-	return asc.Why(err)
+	details = asc.Details(err)
+	if strings.Contains(why, details) {
+		details = ""
+	}
+	return why, details
 }
 
 // apps refreshes the list of apps, and returns those listed now, or every app known when the

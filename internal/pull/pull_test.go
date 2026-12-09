@@ -211,6 +211,9 @@ func TestARefusedKeyEndsThePass(t *testing.T) {
 	if !strings.Contains(states[store.PartApps].Error, "refused the key") {
 		t.Errorf("apps said %q", states[store.PartApps].Error)
 	}
+	if d := states[store.PartApps].Details; !strings.Contains(d, "HTTP 401") || !strings.Contains(d, "signed bearer token") {
+		t.Errorf("apps kept %q, want Apple's whole response", d)
+	}
 	if _, ok := states[store.PartAnalytics]; ok {
 		t.Errorf("analytics said %+v, want nothing", states[store.PartAnalytics])
 	}

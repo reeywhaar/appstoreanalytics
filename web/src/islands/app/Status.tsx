@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getStatus, postSync } from "@app/api/actions";
 import { qk } from "@app/api/keys";
 import { messageOf } from "@app/api/transport";
 import type { AppRequests, Part, Status as Synced } from "@app/api/types";
+import { copy } from "@app/clipboard";
 import { Button } from "@app/components/Button";
+import { Dialog } from "@app/components/Dialog";
 import { Dummy } from "@app/components/Dummy";
 import { ago, moment } from "@app/format";
 import { pending } from "@app/islands/app/pending";
@@ -184,6 +186,13 @@ function Requests({ requests }: { requests: AppRequests[] }) {
               <span className="text-xs text-down">
                 <span aria-hidden="true">! </span>
                 {r.problem}
+                {r.problem_details ? (
+                  <Details
+                    title={r.name}
+                    why={r.problem}
+                    details={r.problem_details}
+                  />
+                ) : null}
               </span>
             ) : null}
           </li>
@@ -334,8 +343,66 @@ function Row({
         <dd className="text-sm text-down">
           <span aria-hidden="true">! </span>
           {part.error}
+          {part.details ? (
+            <Details title={title} why={part.error} details={part.details} />
+          ) : null}
         </dd>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The rest of what is known of a failure, behind a link at the end of its sentence: the request
+ * and Apple's whole response, which the sentence's advice ("check the key id…") is a guess from
+ * and does not always match.
+ */
+function Details({
+  title,
+  why,
+  details,
+}: {
+  title: string;
+  why: string;
+  details: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  return (
+    <>
+      {" "}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-muted underline decoration-dotted underline-offset-2 hover:text-fg"
+      >
+        Details
+      </button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        wide
+        actions={
+          <Button
+            size="bar"
+            onClick={async () => {
+              if (!(await copy(details))) return;
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1200);
+            }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-3 pb-4 text-sm">
+          <p className="text-down">{why}</p>
+          <pre className="overflow-x-auto rounded-md bg-fill p-3 font-mono text-xs whitespace-pre-wrap break-all text-fg">
+            {details}
+          </pre>
+        </div>
+      </Dialog>
+    </>
   );
 }

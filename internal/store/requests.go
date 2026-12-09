@@ -84,6 +84,9 @@ type AppRequests struct {
 	SnapshotReceivedAt *int64 `json:"snapshot_received_at"`
 	// Problem is why the last sync could not read its reports, nil when it could.
 	Problem *string `json:"problem"`
+	// ProblemDetails is everything else known of that, Apple's whole response among it, nil when
+	// the sentence is all there is.
+	ProblemDetails *string `json:"problem_details"`
 }
 
 // RequestsByApp is where each app's analytics reports stand, by app name: every app App Store
@@ -93,7 +96,7 @@ type AppRequests struct {
 // last are the ones saved last, which a listing saves all at once.
 func (s *Store) RequestsByApp(ctx context.Context) ([]AppRequests, error) {
 	rows, err := s.reader.QueryContext(ctx,
-		`SELECT a.id, a.name, NULLIF(a.problem, ''),
+		`SELECT a.id, a.name, NULLIF(a.problem, ''), NULLIF(a.problem_details, ''),
 		   (SELECT COUNT(*) FROM analytics_instances i WHERE i.app_id = a.id),
 		   CASE WHEN MAX(r.access_type = 'ONGOING' AND r.stopped = 0) THEN 'running'
 		        WHEN MAX(r.access_type = 'ONGOING') THEN 'stopped' END,
@@ -116,18 +119,18 @@ func (s *Store) RequestsByApp(ctx context.Context) ([]AppRequests, error) {
 	out := []AppRequests{}
 	for rows.Next() {
 		var (
-			a                                       AppRequests
-			problem, ongoing, ongoingLatest, latest sql.NullString
-			ongoingSince, since                     sql.NullInt64
-			ongoingReceived, snapshotReceived       sql.NullInt64
+			a                                                AppRequests
+			problem, details, ongoing, ongoingLatest, latest sql.NullString
+			ongoingSince, since                              sql.NullInt64
+			ongoingReceived, snapshotReceived                sql.NullInt64
 		)
-		if err := rows.Scan(&a.AppID, &a.Name, &problem, &a.Read,
+		if err := rows.Scan(&a.AppID, &a.Name, &problem, &details, &a.Read,
 			&ongoing, &ongoingSince, &ongoingLatest, &ongoingReceived, &since, &latest, &snapshotReceived); err != nil {
 			return nil, err
 		}
 		a.OngoingReceivedAt, a.SnapshotReceivedAt = orNilInt(ongoingReceived), orNilInt(snapshotReceived)
-		a.Problem, a.Ongoing, a.OngoingLatest, a.SnapshotLatest =
-			orNil(problem), orNil(ongoing), orNil(ongoingLatest), orNil(latest)
+		a.Problem, a.ProblemDetails, a.Ongoing, a.OngoingLatest, a.SnapshotLatest =
+			orNil(problem), orNil(details), orNil(ongoing), orNil(ongoingLatest), orNil(latest)
 		if ongoingSince.Valid {
 			a.OngoingSince = &ongoingSince.Int64
 		}
@@ -166,8 +169,11 @@ func (s *Store) MarkRequestReceived(ctx context.Context, requestID string) error
 }
 
 // SetAppProblem keeps why the last sync could not read an app's analytics reports, "" once it
-// could.
-func (s *Store) SetAppProblem(ctx context.Context, appID, problem string) error {
-	_, err := s.writer.ExecContext(ctx, `UPDATE apps SET problem = ? WHERE id = ? AND problem != ?`, problem, appID, problem)
+// could, and what more there is to read of it.
+func (s *Store) SetAppProblem(ctx context.Context, appID, problem, details string) error {
+	_, err := s.writer.ExecContext(ctx,
+		`UPDATE apps SET problem = ?, problem_details = ?
+		 WHERE id = ? AND (problem != ? OR problem_details != ?)`,
+		problem, details, appID, problem, details)
 	return err
 }
