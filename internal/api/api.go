@@ -192,8 +192,8 @@ func (sv *served) Write(b []byte) (int, error) {
 
 func (sv *served) Unwrap() http.ResponseWriter { return sv.ResponseWriter }
 
-// logRequest says what was asked and how it was answered. Not the query, and not the bundle's
-// files or the health check, which say nothing anybody looks for.
+// logRequest says what was asked, from which address, and how it was answered. Not the query, and
+// not the bundle's files or the health check, which say nothing anybody looks for.
 func (s *Server) logRequest(r *http.Request, sv *served) {
 	path := r.URL.Path
 	page := s.spa != nil && s.spa.shellFor(path) != nil
@@ -206,7 +206,7 @@ func (s *Server) logRequest(r *http.Request, sv *served) {
 		level = slog.LevelWarn
 	}
 	s.log.Log(r.Context(), level, "request answered",
-		"method", r.Method, "path", path, "status", status, "took", elapsed(r))
+		"ip", s.clientOf(r), "method", r.Method, "path", path, "status", status, "took", elapsed(r))
 }
 
 type ctxKey int

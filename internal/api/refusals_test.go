@@ -138,3 +138,15 @@ func TestTwoForwardedHeadersAreOneList(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+// Each request is logged with the address it came from.
+func TestARequestIsLoggedWithTheAddress(t *testing.T) {
+	s, _ := newServer(t)
+	buf := logged(s)
+	c := &client{t: t, server: s}
+	c.do("GET", "/api/nope", "")
+	want := `"msg":"request answered","ip":"192.0.2.1","method":"GET","path":"/api/nope"`
+	if !strings.Contains(buf.String(), want) {
+		t.Errorf("no %s in:\n%s", want, buf.String())
+	}
+}
