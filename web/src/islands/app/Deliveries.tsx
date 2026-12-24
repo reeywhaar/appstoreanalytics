@@ -57,7 +57,9 @@ export function Deliveries() {
               onClick={() => setOpen(d)}
               className="block w-full px-4 py-2.5 text-left hover:bg-fill focus-visible:-outline-offset-2"
             >
-              <span className="block truncate text-sm">
+              {/* Wrapped, not cut: on a phone the cut took whatever came last, which was whether
+                  the money was real, Production or Sandbox. */}
+              <span className="block text-sm break-words">
                 {d.summary || d.event}
               </span>
               <span className="flex flex-wrap gap-x-2 text-xs text-faint">
