@@ -772,17 +772,19 @@ function DayApps({
               format: (n) => `${n < 1 && n > 0 ? "<1" : Math.round(n)}%`,
             },
           ]}
-          rows={shares.map((s) => ({
-            id: s.id,
-            text: s.name,
-            name: (
-              <span className="flex items-center gap-1.5">
-                <Key color={s.color} />
-                <span className="truncate">{s.name}</span>
-              </span>
-            ),
-            values: [s.value, total > 0 ? (s.value / total) * 100 : 0],
-          }))}
+          rows={shares.map((s) => {
+            const values = [s.value, total > 0 ? (s.value / total) * 100 : 0];
+            return {
+              id: s.id,
+              text: s.name,
+              name: <span className="truncate">{s.name}</span>,
+              values,
+              // Each row is one app's, so its bar is that app's colour, as in the dashboard's
+              // list of apps and the country bars under it: in the brand's, the first app's
+              // colour, it read as that app's whatever the row.
+              parts: [{ id: s.id, name: s.name, color: s.color, values }],
+            };
+          })}
         />
       ) : (
         <p className="text-sm text-muted">No app had any that day.</p>

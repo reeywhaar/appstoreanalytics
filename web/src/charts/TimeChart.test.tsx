@@ -200,5 +200,12 @@ describe("a day's readout of its apps", () => {
     expect(dialog.textContent).toContain("Sun 2026-11-15");
     expect(dialog.textContent).toContain("45 downloads");
     expect(dialog.querySelectorAll("tbody tr")).toHaveLength(9);
+    // Each app's bar in that app's colour, not the brand's.
+    const bars = [
+      ...dialog.querySelectorAll<HTMLElement>("tbody tr [style*=background]"),
+    ];
+    expect(bars.map((b) => b.style.backgroundColor)).toEqual(
+      Array(9).fill("red"),
+    );
   });
 });
