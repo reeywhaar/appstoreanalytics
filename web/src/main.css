@@ -2,31 +2,32 @@
 
 /*
  * Semantic tokens, not colors. Components name what a color is for; this is the only file
- * that says what those are.
+ * that says what those are, each light and then dark: light-dark() picks by the page's
+ * color-scheme, which is the system's unless one was chosen (data-scheme, below).
  *
  * series is the one color data is drawn in; up and down are what a change is, and are never a
- * series. Light is the base; dark is an override of the same names.
+ * series.
  */
 @theme {
-  --color-bg: #ffffff;
-  --color-page: #fafafa;
-  --color-fg: #1f2329;
-  --color-muted: #5f6672;
-  --color-faint: #80868f;
-  --color-line: #e3e5e8;
-  --color-fill: #f0f1f3;
-  --color-control: #f2f3f5;
-  --color-control-hover: #e8eaed;
-  --color-brand: #ef9204;
+  --color-bg: light-dark(#ffffff, #202226);
+  --color-page: light-dark(#fafafa, #17181b);
+  --color-fg: light-dark(#1f2329, #e7e9ee);
+  --color-muted: light-dark(#5f6672, #a2a8b4);
+  --color-faint: light-dark(#80868f, #7d8490);
+  --color-line: light-dark(#e3e5e8, #31343a);
+  --color-fill: light-dark(#f0f1f3, #2a2c31);
+  --color-control: light-dark(#f2f3f5, #2a2c31);
+  --color-control-hover: light-dark(#e8eaed, #33363c);
+  --color-brand: light-dark(#ef9204, #ffa839);
   --color-brand-ink: #ffffff;
-  --color-accent: #b91c1c;
-  --color-series: #ef9204;
-  --color-grid: #eceef1;
-  --color-axis: #c9cdd3;
-  --color-up: #006300;
-  --color-down: #b42318;
+  --color-accent: light-dark(#b91c1c, #f87171);
+  --color-series: light-dark(#ef9204, #ffa839);
+  --color-grid: light-dark(#eceef1, #2a2c31);
+  --color-axis: light-dark(#c9cdd3, #3b3f46);
+  --color-up: light-dark(#006300, #2fbf4f);
+  --color-down: light-dark(#b42318, #f17a6f);
   /* What cannot happen yet, and why: not a failure. */
-  --color-warn: #b45309;
+  --color-warn: light-dark(#b45309, #f59e0b);
 }
 
 /*
@@ -43,71 +44,26 @@
  * and these are named by number, from code.
  */
 :root {
-  --color-app-1: #ef9204;
-  --color-app-2: #c83d22;
-  --color-app-3: #2ec6c1;
-  --color-app-4: #ab46a0;
-  --color-app-5: #fc829c;
-  --color-app-6: #8d58b7;
-  --color-app-7: #3ac0e0;
-  --color-app-8: #ad5d00;
-  --color-app-9: #65c67d;
-  --color-app-10: #c23d61;
-  --color-app-11: #c597ed;
-  --color-app-12: #3c72cb;
-  --color-app-13: #f98a73;
-  --color-app-14: #017fab;
-  --color-app-15: #e18bd5;
-  --color-app-16: #9b6906;
-  --color-app-17: #6ab3fd;
-  --color-app-18: #765fca;
-  --color-app-19: #eb9854;
-  --color-app-20: #b54481;
-}
-
-/* A plain override of the same variables rather than a second @theme: @theme is hoisted to the
-   top level whatever it is nested in. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #202226;
-    --color-page: #17181b;
-    --color-fg: #e7e9ee;
-    --color-muted: #a2a8b4;
-    --color-faint: #7d8490;
-    --color-line: #31343a;
-    --color-fill: #2a2c31;
-    --color-control: #2a2c31;
-    --color-control-hover: #33363c;
-    --color-brand: #ffa839;
-    --color-brand-ink: #ffffff;
-    --color-accent: #f87171;
-    --color-series: #ffa839;
-    --color-grid: #2a2c31;
-    --color-axis: #3b3f46;
-    --color-up: #2fbf4f;
-    --color-down: #f17a6f;
-    --color-warn: #f59e0b;
-    --color-app-1: #ffa839;
-    --color-app-2: #b32707;
-    --color-app-3: #01a9a6;
-    --color-app-4: #97338d;
-    --color-app-5: #de6782;
-    --color-app-6: #7b46a4;
-    --color-app-7: #0ba4c4;
-    --color-app-8: #944f04;
-    --color-app-9: #49ab64;
-    --color-app-10: #ad2751;
-    --color-app-11: #aa7cd1;
-    --color-app-12: #2a5fb7;
-    --color-app-13: #dc7059;
-    --color-app-14: #006f97;
-    --color-app-15: #c571ba;
-    --color-app-16: #855a03;
-    --color-app-17: #4f98e0;
-    --color-app-18: #654db6;
-    --color-app-19: #ce7d38;
-    --color-app-20: #a13170;
-  }
+  --color-app-1: light-dark(#ef9204, #ffa839);
+  --color-app-2: light-dark(#c83d22, #b32707);
+  --color-app-3: light-dark(#2ec6c1, #01a9a6);
+  --color-app-4: light-dark(#ab46a0, #97338d);
+  --color-app-5: light-dark(#fc829c, #de6782);
+  --color-app-6: light-dark(#8d58b7, #7b46a4);
+  --color-app-7: light-dark(#3ac0e0, #0ba4c4);
+  --color-app-8: light-dark(#ad5d00, #944f04);
+  --color-app-9: light-dark(#65c67d, #49ab64);
+  --color-app-10: light-dark(#c23d61, #ad2751);
+  --color-app-11: light-dark(#c597ed, #aa7cd1);
+  --color-app-12: light-dark(#3c72cb, #2a5fb7);
+  --color-app-13: light-dark(#f98a73, #dc7059);
+  --color-app-14: light-dark(#017fab, #006f97);
+  --color-app-15: light-dark(#e18bd5, #c571ba);
+  --color-app-16: light-dark(#9b6906, #855a03);
+  --color-app-17: light-dark(#6ab3fd, #4f98e0);
+  --color-app-18: light-dark(#765fca, #654db6);
+  --color-app-19: light-dark(#eb9854, #ce7d38);
+  --color-app-20: light-dark(#b54481, #a13170);
 }
 
 /* Everything that is not a field takes a ring: focus-visible, so a click does not leave one. */
@@ -116,10 +72,19 @@
   outline-offset: 2px;
 }
 
-/* Without this a light page renders a dark-mode select, and the first paint flashes. */
+/* Without this a light page renders a dark-mode select, and the first paint flashes. The scheme
+   chosen in the header is kept in the browser and set on the page before it is drawn. */
 :root {
   color-scheme: light dark;
   accent-color: var(--color-brand);
+}
+
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
 }
 
 body {

@@ -1,4 +1,5 @@
 import type { Status } from "@app/api/types";
+import { SchemeSwitch } from "@app/components/SchemeSwitch";
 import { Wordmark } from "@app/components/Wordmark";
 import { Link } from "@app/islands/app/Link";
 import { paths, type Route } from "@app/islands/app/route";
@@ -8,7 +9,7 @@ const link =
 
 /**
  * The bar across the top: the name, which is home; Status, which carries how the sync is doing;
- * and Settings, where signing out is too.
+ * the color scheme; and Settings, where signing out is too.
  */
 export function Header({
   route,
@@ -61,6 +62,7 @@ export function Header({
             "Status"
           )}
         </Link>
+        <SchemeSwitch />
         <Link
           href={paths.settings}
           aria-current={route.page === "settings" ? "page" : undefined}

@@ -149,9 +149,34 @@ export const PinIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
-/** Asleep: a snoozed task, or the way to snooze one. */
+/** Light: the light scheme. */
+export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+  </Icon>
+);
+
+/** Dark: the dark scheme. */
 export const MoonIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </Icon>
+);
+
+/**
+ * Yin and yang: light and dark both, as the system says, for the scheme. The dots are what make
+ * it read as one rather than as a half-filled circle; at 14px they still show.
+ */
+export const YinYangIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path
+      d="M12 3a9 9 0 0 1 0 18a4.5 4.5 0 0 1 0-9a4.5 4.5 0 0 0 0-9ZM13.6 16.5a1.6 1.6 0 1 0-3.2 0a1.6 1.6 0 1 0 3.2 0Z"
+      fill="currentColor"
+      fillRule="evenodd"
+      stroke="none"
+    />
+    <circle cx="12" cy="7.5" r="1.6" fill="currentColor" stroke="none" />
   </Icon>
 );
